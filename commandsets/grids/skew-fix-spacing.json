@@ -1,0 +1,33 @@
+{
+  "description": "Bước 2 sửa dim lẻ trục xiên: trong mỗi nhóm trục đã song song tuyệt đối, giữ trục neo đứng yên, dời các trục còn lại vuông góc cho khoảng cách tròn số (bội snapModuleMm, không được thì bội 10/5 mm), giữ ID và góc.",
+  "write": true,
+  "params": [
+    {
+      "name": "snapModuleMm",
+      "type": "number",
+      "description": "Làm tròn khoảng cách về bội số này (mm).",
+      "default": 50
+    },
+    {
+      "name": "snapToleranceMm",
+      "type": "number",
+      "description": "Chỉ làm tròn về bội snapModuleMm khi lệch không quá giá trị này; không được thì thử bội 10 mm (lệch ≤ 2) rồi 5 mm (≤ 1), cuối cùng làm tròn 1 mm và cảnh báo.",
+      "default": 10
+    },
+    {
+      "name": "anchors",
+      "type": "string[]",
+      "description": "Trục đứng yên, mỗi nhóm một trục (vd [\"Z3\",\"Z2\"]). Bỏ trống = trục có tên nhỏ nhất trong nhóm theo thứ tự tự nhiên (Z2 trước Z10). Ghi 2 trục neo cùng nhóm thì chỉ giữ trục đầu và cảnh báo."
+    },
+    {
+      "name": "names",
+      "type": "string[]",
+      "description": "Chỉ xét các trục này; bỏ trống = mọi trục xiên."
+    }
+  ],
+  "notes": [
+    "2026-11-29, KCI phanngam.rvt: giữ Z3, Z2; Z3–Z4–Z5–Z6 = 11500/7500/9870, Z2–Z1 = 10000. Khoảng 9869,56 không gần bội 50 nên về bội 10 = 9870.",
+    "Chạy SAU grids/skew-fix-angles. Nhóm chưa song song tuyệt đối (góc lệch > 1e-9 rad) thì bỏ qua nhóm đó và cảnh báo.",
+    "Trục đã đúng khoảng thì không đụng tới (không bỏ ghim/ghim lại), nên chạy lại trên mô hình đã chuẩn báo 0 thay đổi."
+  ]
+}

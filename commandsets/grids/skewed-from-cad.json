@@ -1,0 +1,88 @@
+{
+  "description": "Vẽ trục xiên mới từ một layer CAD: gom nét song song thành nhóm, chốt góc chung (gần góc tròn thì làm tròn), làm tròn khoảng cách vuông góc, đặt tên, cùng kiểu và chiều cao với trục có sẵn; nét trùng vị trí trục đã có thì bỏ qua.",
+  "write": true,
+  "params": [
+    {
+      "name": "cadId",
+      "type": "elementId",
+      "description": "CAD import/link chứa nét trục (lấy từ list_cad_sources).",
+      "required": true
+    },
+    {
+      "name": "layer",
+      "type": "string",
+      "description": "Layer nét trục trong CAD.",
+      "default": "S-GRID"
+    },
+    {
+      "name": "names",
+      "type": "string[]",
+      "description": "Tên trục mới. Dạng \"Z1@x,y\" (mm, tọa độ mô hình gần một đầu trục) gán đúng trục; tên trơn gán theo thứ tự (theo góc rồi theo vị trí)."
+    },
+    {
+      "name": "namePrefix",
+      "type": "string",
+      "description": "Tiền tố cho trục chưa có tên, đánh số tiếp theo tên chưa dùng.",
+      "default": "Z"
+    },
+    {
+      "name": "skewOnly",
+      "type": "boolean",
+      "description": "Chỉ lấy nét xiên (bỏ nét ngang/đứng).",
+      "default": true
+    },
+    {
+      "name": "minLengthMm",
+      "type": "number",
+      "description": "Bỏ nét ngắn hơn giá trị này (mm).",
+      "default": 3000
+    },
+    {
+      "name": "pin",
+      "type": "boolean",
+      "description": "Ghim trục mới.",
+      "default": true
+    },
+    {
+      "name": "fixExisting",
+      "type": "boolean",
+      "description": "true: trục có sẵn trùng vị trí cũng được xoay/dời theo kết quả mới. Mặc định false: sửa trục cũ thì dùng grids/skew-fix-angles rồi grids/skew-fix-spacing.",
+      "default": false
+    },
+    {
+      "name": "groupTolDeg",
+      "type": "number",
+      "description": "Lệch góc tối đa để coi là cùng nhóm song song (độ).",
+      "default": 0.05
+    },
+    {
+      "name": "angleSnapDeg",
+      "type": "number",
+      "description": "Bước góc tròn (độ).",
+      "default": 0.5
+    },
+    {
+      "name": "angleSnapTolDeg",
+      "type": "number",
+      "description": "Chỉ làm tròn góc khi lệch không quá giá trị này (độ).",
+      "default": 0.01
+    },
+    {
+      "name": "snapModuleMm",
+      "type": "number",
+      "description": "Làm tròn khoảng cách về bội số này (mm).",
+      "default": 50
+    },
+    {
+      "name": "snapToleranceMm",
+      "type": "number",
+      "description": "Lệch tối đa để làm tròn về bội snapModuleMm; không được thì thử bội 10/5 mm rồi cảnh báo.",
+      "default": 10
+    }
+  ],
+  "notes": [
+    "2026-11-29, KCI phanngam.rvt: Revit không đọc được chữ trong bóng trục của CAD import; tên lấy từ DWG bằng innocad list_cad_texts (layer *-GRID-IDEN) rồi truyền qua names dạng \"Z1@x,y\".",
+    "Lấy nét CAD theo view chứa CAD (không theo view đang mở) và KHÔNG làm tròn tọa độ: làm tròn 1 mm làm góc lệch ~0,0003° và dim ra số lẻ.",
+    "Đừng chạy thử bằng cách tạo trục chồng lên trục cũ: Revit hiện hộp thoại cảnh báo và treo cầu nối MCP."
+  ]
+}
