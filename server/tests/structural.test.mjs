@@ -125,7 +125,9 @@ test("level and grid proposals forward their input unchanged", async (t) => {
   assert.equal((await client.callTool({ name: "propose_grids", arguments: gridArgs })).isError, false);
   const dataArgs = { dataPath: "D:/DuAn/3_output/MB_KC_Tang2_grid.json", pin: false, gridMarginMm: 500 };
   assert.equal((await client.callTool({ name: "propose_grids_from_data", arguments: dataArgs })).isError, false);
-  const columnArgs = { dataPath: "D:/DuAn/3_output/MB_KC_Tang2_column.json", baseLevelId: "694", types: { C350x1400: "new" } };
+  const columnArgs = {
+    dataPath: "D:/DuAn/3_output/MB_KC_Tang2_column.json", baseLevelId: "694", types: { C350x1400: "new" }, templateRoundFamilyId: "4567",
+  };
   assert.equal((await client.callTool({ name: "propose_columns_from_data", arguments: columnArgs })).isError, false);
   const wallArgs = { dataPath: "D:/DuAn/3_output/MB_KC_Tang2_wall.json", topLevelId: "354083", types: { V300: "new" } };
   assert.equal((await client.callTool({ name: "propose_walls_from_data", arguments: wallArgs })).isError, false);
@@ -173,6 +175,7 @@ test("level and grid proposals reject malformed input before contacting Revit", 
     { name: "propose_columns_from_data", arguments: {} },
     { name: "propose_columns_from_data", arguments: { dataPath: "D:/DuAn/column.dwg" } },
     { name: "propose_columns_from_data", arguments: { dataPath: "D:/DuAn/column.json", baseLevelId: "L2" } },
+    { name: "propose_columns_from_data", arguments: { dataPath: "D:/DuAn/column.json", templateRoundFamilyId: "BTC-CotTron" } },
     { name: "propose_walls_from_data", arguments: {} },
     { name: "propose_walls_from_data", arguments: { dataPath: "D:/DuAn/wall.csv" } },
     { name: "propose_walls_from_data", arguments: { dataPath: "D:/DuAn/wall.json", types: { V300: "abc" } } },

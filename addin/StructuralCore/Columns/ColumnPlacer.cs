@@ -104,6 +104,32 @@ internal static class ColumnPlacer
         return (created, true);
     }
 
+    /// <summary>Type cột tròn đúng đường kính trong Family cột tròn (Type có b = đường kính, không có h), trong Transaction
+    /// do caller mở sẵn: dùng lại nếu có, không thì duplicate Type tròn gần nhất, tên "D&lt;d&gt;" (quy tắc dựng model công ty),
+    /// set b. Ném InvalidOperationException khi Family không có Type cột tròn.</summary>
+    public static (FamilySymbol Symbol, bool Created) ResolveOrCreateRoundColumnType(Document doc, double diameterMm, Family family)
+    {
+        var symbols = SymbolsOf(doc, family);
+        if (ColumnTypeMatcher.FindExactRoundMatch(diameterMm, symbols, s => s) is { } existing)
+            return (existing, false);
+        var template = ColumnTypeMatcher.AutoMatchRound(diameterMm, symbols, s => s)
+            ?? throw new InvalidOperationException($"Family \"{family.Name}\" không có Type cột tròn (tham số b = đường kính, không có h).");
+
+        var names = symbols.Select(s => s.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var name = RoundTypeName(diameterMm);
+        for (var i = 2; names.Contains(name); i++) name = $"{RoundTypeName(diameterMm)} ({i})";
+        if (template.Duplicate(name) is not FamilySymbol created)
+            throw new InvalidOperationException("Duplicate không trả về FamilySymbol.");
+        var d = created.LookupParameter(ColumnTypeMatcher.RoundDiameterParam);
+        if (d is not { StorageType: StorageType.Double, IsReadOnly: false })
+            throw new InvalidOperationException($"Family \"{family.Name}\" không có tham số đường kính b dạng Length sửa được.");
+        d.Set(UnitUtils.ConvertToInternalUnits(diameterMm, UnitTypeId.Millimeters));
+        return (created, true);
+    }
+
+    /// <summary>Tên Type cột tròn theo quy tắc dựng model công ty: D + đường kính mm (D1300).</summary>
+    public static string RoundTypeName(double diameterMm) => $"D{diameterMm:0}";
+
     private static double RoundTo5(double valueMm) =>
         Math.Round(valueMm / SnapUnitMm, MidpointRounding.AwayFromZero) * SnapUnitMm;
 

@@ -162,24 +162,30 @@ export const proposeColumnsFromData = defineTool({
   method: "propose_columns_from_data",
   title: "Propose columns from clean data",
   description:
-    "Plan structural columns from a clean column data file (schema column/1.0, <name>_column.json made by the CAD"
+    "Plan structural columns from a clean column data file (schema column/1.x, <name>_column.json made by the CAD"
     + " extraction pipeline), without changing the model and without any CAD import or scan. Positions are from the"
     + " data's grid origin (e.g. A-1), which must sit on the Project Base Point as propose_grids_from_data built it: the"
     + " command checks that the model's origin grids are there and flags every group if not. One review item per column"
     + " type (b x h, e.g. C350x1400); planted columns get their own item, hidden columns are not built, columns already in"
     + " the model are skipped. Levels: baseLevelId / topLevelId, else the file's meta.level (top \"next\" = next level up)."
     + " Type per type name: 'types' entry, else an existing type with matching b/h, else a b x h type in templateFamilyId or"
-    + " the company family BTC-CotCN_BeTong (load_default_family kind=column), else Blocked. Tell the user the file's"
-    + " dataIssues and empty grid crossings. Opens the review window in Revit and returns a planId at once; then"
-    + " wait_for_plan or get_plan_status and commit_plan.",
+    + " the company family BTC-CotCN_BeTong (load_default_family kind=column), else Blocked. Round columns (column/1.1"
+    + " shape \"round\", diameter d): 'types' entry, else an existing round type of that diameter (b = diameter, no h),"
+    + " else a D<d> type in templateRoundFamilyId or BTC-CotTron_BeTong (load_default_family kind=round_column), else"
+    + " Blocked. Member names (column/1.1 name, e.g. C2) are written to the project parameter BTC-TenCauKien, never to"
+    + " Mark. Tell the user the file's dataIssues and empty grid crossings. Opens the review window in Revit and returns"
+    + " a planId at once; then wait_for_plan or get_plan_status and commit_plan.",
   inputSchema: {
     dataPath: z.string().min(1).max(1024).regex(/\.json$/i)
-      .describe("Full path of the column/1.0 file, e.g. D:\\Project\\3_output\\MB_KC_Tang2_column.json."),
+      .describe("Full path of the column/1.x file, e.g. D:\\Project\\3_output\\MB_KC_Tang2_column.json."),
     baseLevelId: elementId.optional().describe("Bottom level of the columns; default: the file's meta.level.base by name."),
     topLevelId: elementId.optional().describe("Top level; default: the file's meta.level.top (\"next\" = next level up)."),
     types: typeMapOrNew("C350x1400", "a b×h type in templateFamilyId"),
     templateFamilyId: elementId.optional()
       .describe("Column family in which to create b×h types for type names with no matching type or \"new\"."),
+    templateRoundFamilyId: elementId.optional()
+      .describe("Round column family (b = diameter, no h) in which to create D<d> types for round type names;"
+        + " default: BTC-CotTron_BeTong when loaded."),
   },
   annotations: propose,
   timeoutMs: 120000,
@@ -440,13 +446,14 @@ export const loadDefaultFamily = defineTool({
   method: "load_default_family",
   title: "Load default family",
   description:
-    "Load a company structural family packaged with the add-in: column BTC-CotCN_BeTong (b/h), beam BTC-DamCN_BeTong"
-    + " (b/h), or pile BTC-CocTron_BeTong (Diameter). For piles it also creates the default cap (BTC-DaiMong_1500)"
-    + " and lean-concrete (BTC-BeTongLot_100) Foundation Slab types when missing. Use when a scan reports no suitable"
-    + " type; its familyId is the templateFamilyId for propose_columns/propose_beams. Does nothing if already loaded."
-    + " Confirm with the user first.",
+    "Load a company structural family packaged with the add-in: column BTC-CotCN_BeTong (b/h), round_column"
+    + " BTC-CotTron_BeTong (b = diameter, types D<d>), beam BTC-DamCN_BeTong (b/h), or pile BTC-CocTron_BeTong"
+    + " (Diameter). For piles it also creates the default cap (BTC-DaiMong_1500) and lean-concrete (BTC-BeTongLot_100)"
+    + " Foundation Slab types when missing. Use when a scan reports no suitable type; its familyId is the"
+    + " templateFamilyId for propose_columns/propose_beams (templateRoundFamilyId for round columns in"
+    + " propose_columns_from_data). Does nothing if already loaded. Confirm with the user first.",
   inputSchema: {
-    kind: z.enum(["column", "beam", "pile"]).describe("Which family to load."),
+    kind: z.enum(["column", "round_column", "beam", "pile"]).describe("Which family to load."),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
   timeoutMs: 60000,

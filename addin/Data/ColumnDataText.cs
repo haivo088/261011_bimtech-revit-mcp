@@ -18,4 +18,7 @@ internal static class ColumnDataText
     public const string TypeInFamily = "Type {0} trong {1}";
     public const string NoType = "chưa có Type";
     public const string NoTypeProblem = "Chưa có Type cột {0}: gán trong 'types', truyền templateFamilyId hoặc load_default_family kind=column.";
+    public const string Round = "Cột tròn D{0:0}: Type D<d> có tham số b = đường kính, không có h.";
+    public const string Names = "Tên cấu kiện (ghi vào BTC-TenCauKien): {0}";
+    public const string NoRoundTypeProblem = "Chưa có Type cột tròn {0}: gán trong 'types', truyền templateRoundFamilyId hoặc load_default_family kind=round_column.";
 }

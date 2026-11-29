@@ -141,6 +141,73 @@ public sealed class ColumnDataTests
         });
     }
 
+    // ---- round columns (column/1.1) ----
+
+    [Fact]
+    public void A_round_column_reads_its_diameter_as_both_sides_and_keeps_its_name()
+    {
+        var data = ColumnDataReader.Parse(Round());
+
+        var round = data.Columns.First(c => c.Type == "D1300");
+        Assert.True(round.IsRound);
+        Assert.Equal((1300.0, 1300.0, 0.0, 1300.0), (round.B, round.H, round.RotationDeg, round.DiameterMm!.Value));
+        Assert.Equal("C2", round.Name);
+        var rect = data.Columns.Single(c => c.Type == "C250x600");
+        Assert.False(rect.IsRound);
+        Assert.Null(rect.DiameterMm);
+        Assert.Equal(("rect", "CC1"), (rect.Shape, rect.Name));
+    }
+
+    [Fact]
+    public void A_column_1_0_file_stays_rectangular_and_unnamed()
+    {
+        Assert.All(Fixture().Columns, c => Assert.Equal((DataColumn.Rect, (string?)null), (c.Shape, c.Name)));
+    }
+
+    [Theory]
+    [InlineData("\"round\",1300", "\"round\",null", "diameter")]
+    [InlineData("\"round\",1300", "\"round\",-5", "d must be positive")]
+    [InlineData("\"round\",1300", "\"oval\",1300", "shape")]
+    [InlineData("[\"C250x600\",\"visible\",8000", "[\"D1300\",\"visible\",8000", "mixes shapes or sizes")]
+    public void A_round_column_this_version_cannot_place_is_refused(string from, string to, string message)
+    {
+        var error = Assert.Throws<DataFileException>(() => ColumnDataReader.Parse(Round().Replace(from, to)));
+        Assert.Contains(message, error.Message);
+    }
+
+    [Fact]
+    public void A_round_type_item_carries_its_diameter_and_the_member_names()
+    {
+        var result = Plan(ColumnDataReader.Parse(Round()));
+
+        var item = Params(result, "K-D1300");
+        Assert.Equal(("round", 1300.0), (item.GetProperty("shape").GetString(), item.GetProperty("diameterMm").GetDouble()));
+        Assert.Equal((1300.0, 1300.0), (item.GetProperty("sizeAMm").GetDouble(), item.GetProperty("sizeBMm").GetDouble()));
+        var columns = Columns(result, "K-D1300");
+        Assert.Equal(["C2", "C2"], columns.Select(c => c.GetProperty("name").GetString()));
+        Assert.All(columns, c => Assert.Equal((1300.0, 1300.0, 0.0),
+            (c.GetProperty("lengthMm").GetDouble(), c.GetProperty("widthMm").GetDouble(), c.GetProperty("angleDeg").GetDouble())));
+        Assert.Contains(result.Items.Single(i => i.ItemId == "K-D1300").Reasons, r => r.Contains("Cột tròn D1300"));
+        Assert.Contains(result.Items.Single(i => i.ItemId == "K-D1300").Reasons, r => r.Contains("BTC-TenCauKien"));
+
+        var rect = Params(result, "K-C250x600");
+        Assert.Equal(JsonValueKind.Null, rect.GetProperty("diameterMm").ValueKind);
+        Assert.Equal("rect", rect.GetProperty("shape").GetString());
+    }
+
+    [Fact]
+    public void A_round_type_with_no_family_blocks_with_its_reason()
+    {
+        var result = Plan(ColumnDataReader.Parse(Round()), choose: (type, _, _) => type == "D1300"
+            ? new ColumnTypeChoice(null, null, "chưa có Type", "Chưa có Type cột tròn D1300")
+            : Existing);
+
+        var round = result.Items.Single(i => i.ItemId == "K-D1300");
+        Assert.Equal(PlanTier.Blocked, round.Tier);
+        Assert.Equal("Chưa có Type cột tròn D1300", round.Reasons[0]);
+        Assert.Equal(PlanTier.Review, result.Items.Single(i => i.ItemId == "K-C250x600").Tier);
+    }
+
     // ---- helpers ----
 
     private static JsonElement Params(ColumnDataPlanner.Result result, string itemId) =>
@@ -155,5 +222,16 @@ public sealed class ColumnDataTests
          "columns":{"cols":["type","kind","x","y","b","h","rotation_deg","grid_ref"],
                     "rows":[["C350x1400","visible",0,0,350,1400,0,"A-1"]]},
          "checks":{"rectangles":true,"no_duplicates":true,"dyn_size_ok":1,"overlaps":0}}
+        """;
+
+    // Two round D1300 columns (b, h, rotation null) and one rectangular 250x600, as KCI-S-02-104 gives them.
+    private static string Round() =>
+        """
+        {"meta":{"schema":"column/1.1","unit":"mm","origin":"Y4-X1","level":{"base":"TẦNG 1","top":"next"}},
+         "columns":{"cols":["type","kind","x","y","b","h","rotation_deg","grid_ref","shape","d","name"],
+                    "rows":[["D1300","visible",18065,-5250,null,null,null,"X3/Y3(+650,+150)","round",1300,"C2"],
+                            ["D1300","visible",26415,-5900,null,null,null,"X6/Y3(+650,-500)","round",1300,"C2"],
+                            ["C250x600","visible",8000,4000,250,600,90,"X2/Y6","rect",null,"CC1"]]},
+         "checks":{"rectangles":true,"no_duplicates":true,"dyn_size_ok":3,"overlaps":0}}
         """;
 }

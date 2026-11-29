@@ -5,6 +5,8 @@ namespace Bimtech.RevitMcp.Data;
 
 // One column. B = short side, H = long side; RotationDeg = direction of the long side vs. the X axis (0 or 90).
 // Kind: "visible" (rises from this storey), "hidden" (storey below, not built here), "planted" (starts on a beam), null.
+// Shape (column/1.1): "rect" (default) or "round"; a round column has B = H = its diameter and RotationDeg 0.
+// Name (column/1.1): the member name on the drawing (C2, 4w5), written to BTC-TenCauKien, never to Mark.
 public sealed record DataColumn(
     string Type,
     string? Kind,
@@ -15,8 +17,18 @@ public sealed record DataColumn(
     double RotationDeg,
     string GridRef,
     string? Handle,
-    string? Insert)
+    string? Insert,
+    string Shape = DataColumn.Rect,
+    string? Name = null)
 {
+    public const string Rect = "rect";
+    public const string Round = "round";
+
+    public bool IsRound => Shape == Round;
+
+    // Diameter of a round column, null for a rectangular one.
+    public double? DiameterMm => IsRound ? B : null;
+
     // Size along the X axis and along the Y axis of the model.
     public double SizeXmm => RotationDeg == 90 ? B : H;
     public double SizeYmm => RotationDeg == 90 ? H : B;

@@ -74,4 +74,32 @@ internal static class ColumnTypeMatcher
 
         return UnitUtils.ConvertFromInternalUnits(p.AsDouble(), UnitTypeId.Millimeters);
     }
+
+    // ------------------------------------------------------------------ Cột tròn
+
+    /// <summary>Tham số đường kính của Type cột tròn: family chuẩn Revit M_Concrete-Round-Column (và BTC-CotTron_BeTong
+    /// chép từ nó) dùng "b" = đường kính, không có "h" — đã đọc file .rfa của Revit 2025 ngày 29/11/2026.</summary>
+    public const string RoundDiameterParam = ColumnBParam;
+
+    /// <summary>Đường kính (mm) nếu là Type cột tròn (có b, không có h), null nếu không phải.</summary>
+    public static double? RoundDiameterMm(FamilySymbol symbol) =>
+        ReadLengthMm(symbol, ColumnHParam) is null ? ReadLengthMm(symbol, RoundDiameterParam) : null;
+
+    public static bool IsRoundType(FamilySymbol symbol) => RoundDiameterMm(symbol) is not null;
+
+    public static bool IsRoundMatch(FamilySymbol symbol, double diameterMm) =>
+        RoundDiameterMm(symbol) is { } d && Math.Abs(d - diameterMm) <= MatchToleranceMm;
+
+    public static T? FindExactRoundMatch<T>(double diameterMm, IEnumerable<T> choices, Func<T, FamilySymbol> symbolOf)
+        where T : class =>
+        choices.FirstOrDefault(choice => IsRoundMatch(symbolOf(choice), diameterMm));
+
+    /// <summary>Type cột tròn có đường kính gần nhất — làm mẫu để duplicate. Null nếu không có Type cột tròn nào.</summary>
+    public static T? AutoMatchRound<T>(double diameterMm, IEnumerable<T> choices, Func<T, FamilySymbol> symbolOf)
+        where T : class =>
+        choices.Select(choice => (choice, d: RoundDiameterMm(symbolOf(choice))))
+            .Where(x => x.d is not null)
+            .OrderBy(x => Math.Abs(x.d!.Value - diameterMm))
+            .Select(x => x.choice)
+            .FirstOrDefault();
 }

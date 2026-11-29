@@ -11,6 +11,10 @@ internal static class DefaultFamilies
     /// <summary>Family cột bê tông chữ nhật có tham số b/h dạng Length.</summary>
     public const string ColumnFamilyName = "BTC-CotCN_BeTong";
 
+    /// <summary>Family cột bê tông tròn: chép từ M_Concrete-Round-Column của Revit 2025 (tham số b = đường kính, không
+    /// có h), bỏ Manufacturer/URL, đổi tên theo PL3; Type D&lt;d&gt;.</summary>
+    public const string RoundColumnFamilyName = "BTC-CotTron_BeTong";
+
     /// <summary>Family dầm bê tông chữ nhật có tham số b/h dạng Length.</summary>
     public const string BeamFamilyName = "BTC-DamCN_BeTong";
 

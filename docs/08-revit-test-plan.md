@@ -108,6 +108,16 @@ Thử **sau 3b** (đã có 17 trục, A-1 trùng Project Base Point), model chư
 - Gọi lại thì mọi cột được báo đã có (`skippedExisting = 51`), không tạo kế hoạch.
 - Dời Project Base Point hoặc xoá trục A rồi propose: mọi mục còn 40% với lý do "Lưới trục trong model không khớp gốc dữ liệu".
 
+#### 3c2. Cột tròn (`column/1.1`)
+
+> Dùng propose_columns_from_data với dataPath là `D:\001. BIMTECH PROJECT\261126 - KCI\02. WORKING\DATA\KCI-S-02-104_column.json`.
+
+Trên `phanngam.rvt` (trục X1–X21, Y1–Y26, Z1–Z7; gốc Y4/X1 trùng Project Base Point), chưa có cột.
+
+- Chưa nạp family cột tròn: 4 mục D1000/D1200/D1300/D1400 bị chặn, lý do "Chưa có Type cột tròn D…". Chạy `load_default_family kind=round_column` rồi propose lại.
+- Kế hoạch có 7 mục: `K-D1000` (24), `K-D1200` (19), `K-D1300` (17), `K-D1400` (10), `K-C250x400` (1), `K-C250x600` (2), `K-C300x300` (3) = 76 cột, khớp bảng thống kê cột Layout1. Mục tròn ghi "Cột tròn D…" và danh sách tên cấu kiện.
+- Sau commit: Type `D1000`, `D1200`, `D1300`, `D1400` mới trong `BTC-CotTron_BeTong` (b = đường kính); cột C2 ở X3/Y3 tâm lệch (+650, +150) so với giao trục; `BTC-TenCauKien` = C2 (nếu model có tham số này, không thì có `warnings`); Mark để trống; `doc.GetWarnings()` không tăng.
+
 ### 3d. Vách từ dữ liệu: `propose_walls_from_data`
 
 > Dùng propose_walls_from_data với dataPath là `D:\001. BIMTECH PROJECT\261107_InnoCad-mcp\3_output\MB_KC_Tang2_wall.json`.

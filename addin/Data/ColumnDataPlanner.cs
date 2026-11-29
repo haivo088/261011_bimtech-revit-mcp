@@ -11,9 +11,10 @@ public sealed record ColumnTypeChoice(string? TypeId, string? TemplateFamilyId, 
     public bool CreatesType => TypeId is null && Problem is null;
 }
 
-// Turns column/1.0 data into create_columns review items (same params as propose_columns, so CreateColumnsAction,
+// Turns column/1.x data into create_columns review items (same params as propose_columns, so CreateColumnsAction,
 // the preview and commit_plan work unchanged): one item per type, planted columns in their own item, hidden columns
 // not built. No Revit types: the command passes the base point, level IDs, the type choice and the existing check.
+// A round type adds shape "round" and diameterMm; each column carries its member name (BTC-TenCauKien) when known.
 public static class ColumnDataPlanner
 {
     public const string Action = "create_columns";
@@ -53,6 +54,9 @@ public static class ColumnDataPlanner
                 reasons.Add(choice.Text);
                 if (choice.CreatesType) reasons.Add(ColumnDataText.NewType);
                 if (planted) reasons.Add(ColumnDataText.Planted);
+                if (first.IsRound) reasons.Add(Format(ColumnDataText.Round, first.B));
+                var named = group.Where(c => c.Name is not null).Select(c => c.Name!).Distinct().ToList();
+                if (named.Count > 0) reasons.Add(Format(ColumnDataText.Names, string.Join(", ", named.Take(12)) + (named.Count > 12 ? "..." : "")));
                 var unknown = group.Count(c => c.Kind is null);
                 if (unknown > 0) reasons.Add(Format(ColumnDataText.UnknownKind, unknown));
 
@@ -70,11 +74,12 @@ public static class ColumnDataPlanner
                     {
                         x = Math.Round(x, 2),
                         y = Math.Round(y, 2),
-                        // Length along X, width along Y: ColumnPlacer turns the b x h type to fit them.
+                        // Length along X, width along Y: ColumnPlacer turns the b x h type to fit them (a round one: d x d).
                         angleDeg = 0.0,
                         lengthMm = c.SizeXmm,
                         widthMm = c.SizeYmm,
                         at = c.GridRef,
+                        name = c.Name,
                     });
                 }
                 skippedTotal += skipped;
@@ -102,6 +107,8 @@ public static class ColumnDataPlanner
                         topLevelId,
                         typeId = choice.TypeId,
                         templateFamilyId = choice.TypeId is null ? choice.TemplateFamilyId : null,
+                        shape = first.Shape,
+                        diameterMm = first.DiameterMm,
                         sizeAMm = first.B,
                         sizeBMm = first.H,
                         columns,

@@ -18,6 +18,8 @@ namespace Bimtech.RevitMcp.Commands.Structural;
 //   - Levels: baseLevelId / topLevelId, else the data's meta.level ("Level 2", top "next" = next level up).
 //   - Type per type name: "types" entry (type ID or "new") -> existing type with matching b/h -> b x h type in
 //     templateFamilyId or the company family BTC-CotCN_BeTong -> Blocked.
+//   - Round columns (column/1.1 shape "round"): "types" entry -> existing round type of that diameter (b, no h) ->
+//     D<d> type in templateRoundFamilyId or the company family BTC-CotTron_BeTong -> Blocked.
 public sealed class ProposeColumnsFromDataCommand(PlanService plans, ReviewWindowHost review, ModelChangeTracker changes) : IRevitCommand
 {
     public string Method => "propose_columns_from_data";
@@ -41,6 +43,10 @@ public sealed class ProposeColumnsFromDataCommand(PlanService plans, ReviewWindo
         var templateFamily = p.Has("templateFamilyId")
             ? StructuralJson.RequireFamily(document, p.RequireElementId("templateFamilyId"), BuiltInCategory.OST_StructuralColumns)
             : DefaultFamilies.Find(document, DefaultFamilies.ColumnFamilyName);
+        var roundFamily = p.Has("templateRoundFamilyId")
+            ? StructuralJson.RequireFamily(document, p.RequireElementId("templateRoundFamilyId"), BuiltInCategory.OST_StructuralColumns)
+            : DefaultFamilies.Find(document, DefaultFamilies.RoundColumnFamilyName);
+        var roundTypes = data.Columns.Where(c => c.IsRound).Select(c => c.Type).ToHashSet(StringComparer.Ordinal);
         var available = ColumnTypeMatcher.CollectColumnTypes(document);
 
         var basePoint = BasePoint.GetProjectBasePoint(document).Position;
@@ -48,7 +54,9 @@ public sealed class ProposeColumnsFromDataCommand(PlanService plans, ReviewWindo
         var existing = new ColumnPlacer.DuplicateChecker(document, baseLevel, topLevel);
         var result = ColumnDataPlanner.BuildItems(
             data, baseX, baseY, RevitJson.Id(baseLevel.Id), RevitJson.Id(topLevel.Id),
-            (type, b, h) => ChooseType(document, type, b, h, assigned, available, templateFamily),
+            (type, b, h) => roundTypes.Contains(type)
+                ? ChooseRoundType(document, type, b, assigned, available, roundFamily)
+                : ChooseType(document, type, b, h, assigned, available, templateFamily),
             (x, y) => existing.Find(new XYZ(Feet(x), Feet(y), 0)) is not null,
             DataPlacement.CheckOrigin(document, data.Source.Origin, basePoint));
 
@@ -117,6 +125,25 @@ public sealed class ProposeColumnsFromDataCommand(PlanService plans, ReviewWindo
         return family is not null
             ? new ColumnTypeChoice(null, RevitJson.Id(family.Id), Format(ColumnDataText.TypeInFamily, size, family.Name), null)
             : new ColumnTypeChoice(null, null, ColumnDataText.NoType, Format(ColumnDataText.NoTypeProblem, size));
+    }
+
+    private static ColumnTypeChoice ChooseRoundType(
+        Document document, string type, double diameter, IReadOnlyDictionary<string, string> assigned,
+        IReadOnlyList<FamilySymbol> available, Family? family)
+    {
+        var size = ColumnPlacer.RoundTypeName(diameter);
+        if (assigned.TryGetValue(type, out var typeId) && typeId != StructuralJson.NewType)
+        {
+            var symbol = StructuralJson.RequireType(document, typeId, $"types.{type}", BuiltInCategory.OST_StructuralColumns, "propose_columns_from_data");
+            if (!ColumnTypeMatcher.IsRoundType(symbol))
+                throw RpcException.InvalidParams($"types.{type}", $"type {symbol.Name} is not a round column type (b = diameter, no h).");
+            return new ColumnTypeChoice(RevitJson.Id(symbol.Id), null, $"Type {symbol.Name}", null);
+        }
+        if (typeId is null && ColumnTypeMatcher.FindExactRoundMatch(diameter, available, s => s) is { } exact)
+            return new ColumnTypeChoice(RevitJson.Id(exact.Id), null, $"Type {exact.Name} ({exact.FamilyName})", null);
+        return family is not null
+            ? new ColumnTypeChoice(null, RevitJson.Id(family.Id), Format(ColumnDataText.TypeInFamily, size, family.Name), null)
+            : new ColumnTypeChoice(null, null, ColumnDataText.NoType, Format(ColumnDataText.NoRoundTypeProblem, size));
     }
 
     private static string Format(string template, params object[] args) =>
