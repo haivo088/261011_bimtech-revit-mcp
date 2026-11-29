@@ -139,6 +139,16 @@ Thử sau 3b–3f, khi model đã có trục, cột, vách, dầm.
 - Sau commit: sàn bao cả dải bê tông mép trên/trái/phải và phần thò xuống trục A' ở trục 6–12; mọi giếng thang máy, thang bộ, hộp kỹ thuật thủng; dầm, vách, cột không đổi. Diện tích sàn ≈ 1568 m².
 - Gọi lại → sàn chồng sàn đã có nên bỏ qua lúc ghi (`skipped`).
 
+### 4b. Cọc và đài từ dữ liệu: `propose_piles_from_data`
+
+> Dùng propose_piles_from_data với dataPath là `D:\001. BIMTECH PROJECT\261107_InnoCad-mcp\3_output\MB_DaiMong_pile.json`.
+
+Trước đó: trục đã dựng (gốc A-1 trùng Project Base Point), `load_default_family kind=pile` đã nạp `BTC-CocTron_BeTong`, `BTC-DaiMong_1500`, `BTC-BeTongLot_100`.
+
+- Kế hoạch có 51 mục `C-<tên đài>` trên `Level 0` (−650): 45 đài thường dày 2500, 4 đài góc ANGLE dày 1500, 2 đài lõi MTM1/MTM2 dày 2500 lệch −950; 128 cọc (D1000 ×74, D800 ×54); Type `BTC-DaiMong_2500`, `D1000_L30000`, `D800_L30000` tạo lúc ghi.
+- Sau commit: đỉnh cọc = đáy đài + 100 (−3050 / −4000 ở lõi / −2050 ở đài góc), mũi cọc = đỉnh − 30000; lót dày 100 dưới mỗi đài, rộng hơn đài 100 mỗi phía; Mark đài = tên đài, Mark cọc = P1…, Comments cọc = KN1/KN2/KN3; cọc join với đài và lót của nó.
+- Gọi lại → đài, lót, cọc đã có bị bỏ qua lúc ghi.
+
 ## 4. Cọc và đài: `scan_cad_piles` / `propose_piles`
 
 Cọc và đài giờ **không cần chọn layer**: đọc mọi layer và cân bằng chứng (xem [05](05-cad-to-structure.md)). Dựng trục trước.

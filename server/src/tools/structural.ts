@@ -273,6 +273,40 @@ export const proposeFloorsFromData = defineTool({
   timeoutMs: 120000,
 });
 
+export const proposePilesFromData = defineTool({
+  name: "propose_piles_from_data",
+  method: "propose_piles_from_data",
+  title: "Propose piles and pile caps from clean data",
+  description:
+    "Plan piles, pile caps and lean concrete from clean data files (schemas pile/1.1 and cap/1.0, <name>_pile.json and"
+    + " <name>_cap.json made by the extraction pipeline from the foundation plan read through InnoCAD), without"
+    + " changing the model and without any CAD import or scan. Each cap is an outline with a thickness and a top level"
+    + " (from the drawing's foundation legend) and the lean concrete outline drawn under it; each pile is a centre and a"
+    + " diameter, its head at the cap bottom + embedment and its toe at head - length. Positions are from the data's"
+    + " grid origin (e.g. A-1), which must sit on the Project Base Point as propose_grids_from_data built it: the"
+    + " command checks the model's origin grids and lowers every item if not. One review item per cap (C-M2.3...) with"
+    + " its piles and lean concrete; piles in no cap get one Blocked item (P-NOCAP). Level: capLevelId, else the level"
+    + " at the most common cap top; each cap is offset from it to its own top. Cap type: a Foundation Slab type of that"
+    + " thickness, else BTC-DaiMong_<t> created at commit. Pile type per diameter: D<d>_L<length> in the company pile"
+    + " family BTC-CocTron_BeTong (Depth = length - embedment), reused or created at commit. Lean concrete type:"
+    + " lotFloorTypeId, else BTC-BeTongLot_100 (its thickness must match the data). Without the pile family or those"
+    + " types, ask the user to allow load_default_family kind=pile first. Caps or piles already modeled at the same"
+    + " spot are skipped at commit. Tell the user the file's dataIssues and blocked items. Opens the review window in"
+    + " Revit and returns a planId at once; then wait_for_plan or get_plan_status and commit_plan.",
+  inputSchema: {
+    dataPath: z.string().min(1).max(1024).regex(/\.json$/i)
+      .describe("Full path of the pile/1.1 file, e.g. D:/Project/3_output/MB_DaiMong_pile.json."),
+    capDataPath: z.string().min(1).max(1024).regex(/\.json$/i).optional()
+      .describe("Full path of the cap/1.0 file; default: <name>_cap.json next to dataPath."),
+    capLevelId: elementId.optional().describe("Level the caps are offset from; default: the level at the most common cap top."),
+    lotFloorTypeId: elementId.optional().describe("Foundation Slab type of the lean concrete; default: BTC-BeTongLot_100."),
+    withLot: z.boolean().optional().describe("Model the lean concrete under each cap (default true)."),
+    pileFamilyId: elementId.optional().describe("Pile family whose types are reused or created; default: BTC-CocTron_BeTong."),
+  },
+  annotations: propose,
+  timeoutMs: 120000,
+});
+
 export const scanCadWalls = defineTool({
   name: "scan_cad_walls",
   method: "scan_cad_walls",

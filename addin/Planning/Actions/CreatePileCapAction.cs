@@ -10,8 +10,11 @@ namespace Bimtech.RevitMcp.Planning.Actions;
 //     "capTemplateTypeId": "..." | null, "lotTypeId": "..." | null, "lotOffsetMm": 50, "embedmentMm": 100,
 //     "pileLengthMm": 32000 | null, "join": true,
 //     "piles": [{ "x": .., "y": .., "diameterMm": 600, "typeId": "..." | null, "templateTypeId": "..." | null }] }   (mm)
+//   From data (propose_piles_from_data) also: "capOffsetMm" (cap top above the level), "mark" (cap Mark), "lotOutline"
+//   (lean concrete outline as drawn, instead of offsetting the cap), "pileDepthMm" (pile type Depth), and per pile
+//   "typeName" (the type to reuse or create from templateTypeId with Diameter, Depth and embedment), "mark", "comment".
 // The cap type is the given one, else a type of that thickness (reused or created as BTC-DaiMong_<h>). Pile tops sit at
-// the cap level minus that cap's thickness. Piles and the cap are joined with each other only, never with the rest of
+// the cap top minus that cap's thickness. Piles and the cap are joined with each other only, never with the rest of
 // the model. A cap of about that size already modelled at that spot, or a pile there, is skipped, not duplicated.
 public sealed class CreatePileCapAction : IPlanAction
 {
@@ -24,7 +27,7 @@ public sealed class CreatePileCapAction : IPlanAction
     {
         var level = document.GetElement(ActionParams.Id(parameters, "capLevelId")) as Level
             ?? throw new PlanActionException("The cap level no longer exists.");
-        var outline = Outline(parameters, level.Elevation);
+        var outline = Outline(parameters, "outline", level.Elevation);
         var lotType = ActionParams.OptionalText(parameters, "lotTypeId") is null
             ? null
             : document.GetElement(ActionParams.Id(parameters, "lotTypeId")) as FloorType
@@ -40,17 +43,23 @@ public sealed class CreatePileCapAction : IPlanAction
         {
             var (capType, capTypeCreated) = CapType(document, parameters);
             var cap = Floor.Create(document, [outline], capType.Id, level.Id, true, null, 0.0);
+            var capOffset = ActionParams.Feet(ActionParams.OptionalNumber(parameters, "capOffsetMm") ?? 0);
+            if (Math.Abs(capOffset) > 1e-9) cap.get_Parameter(BuiltInParameter.FLOOR_HEIGHTABOVELEVEL_PARAM)?.Set(capOffset);
+            SetText(cap, BuiltInParameter.ALL_MODEL_MARK, ActionParams.OptionalText(parameters, "mark"));
             var thickness = PileFoundationPlacer.CapThicknessFeet(capType)
                 ?? throw new PlanActionException($"Cap type \"{capType.Name}\" has no layer structure, so its thickness is unknown.");
+            var capBottom = level.Elevation + capOffset - thickness;
 
             var warnings = new List<string>();
-            var (pileIds, skippedPiles, createdPileTypes) = PlacePiles(document, parameters, level, level.Elevation - thickness, warnings);
+            var (pileIds, skippedPiles, createdPileTypes) = PlacePiles(document, parameters, level, capBottom, warnings);
 
             Floor? lot = null;
             if (lotType is not null)
             {
-                lot = PileLotFloorPlacer.PlaceUnderCapInTransaction(document, cap, outline, lotType,
-                    ActionParams.OptionalNumber(parameters, "lotOffsetMm") ?? PileDefaults.LotOffsetMm, level);
+                lot = parameters.TryGetProperty("lotOutline", out var lotOutline) && lotOutline.ValueKind == JsonValueKind.Array
+                    ? PileLotFloorPlacer.PlaceOutlineInTransaction(document, Outline(parameters, "lotOutline", level.Elevation), lotType, level, capBottom)
+                    : PileLotFloorPlacer.PlaceUnderCapInTransaction(document, cap, outline, lotType,
+                        ActionParams.OptionalNumber(parameters, "lotOffsetMm") ?? PileDefaults.LotOffsetMm, level);
                 if (lot is null) warnings.Add("Lean concrete already exists here; not added again.");
             }
 
@@ -99,6 +108,7 @@ public sealed class CreatePileCapAction : IPlanAction
     {
         var embedment = ActionParams.Feet(ActionParams.OptionalNumber(parameters, "embedmentMm") ?? PileFoundationPlacer.DefaultEmbedmentMm);
         var lengthMm = ActionParams.OptionalNumber(parameters, "pileLengthMm");
+        var depthMm = ActionParams.OptionalNumber(parameters, "pileDepthMm");
         var ids = new List<ElementId>();
         var typesCreated = new List<string>();
         var skipped = 0;
@@ -107,7 +117,7 @@ public sealed class CreatePileCapAction : IPlanAction
 
         foreach (var pile in piles.EnumerateArray())
         {
-            var symbol = PileSymbol(document, pile, typesCreated);
+            var symbol = PileSymbol(document, pile, depthMm, ActionParams.OptionalNumber(parameters, "embedmentMm"), typesCreated);
             var point = new XYZ(ActionParams.Feet(ActionParams.Number(pile, "x")), ActionParams.Feet(ActionParams.Number(pile, "y")), 0);
             if (!boxesByFamily.TryGetValue(symbol.Family.Name, out var boxes))
                 boxesByFamily[symbol.Family.Name] = boxes = PileFoundationPlacer.ExistingPileBoxes(document, symbol.Family.Name);
@@ -119,22 +129,33 @@ public sealed class CreatePileCapAction : IPlanAction
 
             var id = PileFoundationPlacer.PlacePileInTransaction(document, point, symbol, level, topZ, embedment);
             ids.Add(id);
-            if (lengthMm is { } length && !SetLength(document.GetElement(id), length) && !warnings.Any(w => w.StartsWith("Pile length")))
+            SetText(document.GetElement(id), BuiltInParameter.ALL_MODEL_MARK, ActionParams.OptionalText(pile, "mark"));
+            SetText(document.GetElement(id), BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS, ActionParams.OptionalText(pile, "comment"));
+            if (depthMm is null && lengthMm is { } length && !SetLength(document.GetElement(id), length) && !warnings.Any(w => w.StartsWith("Pile length")))
                 warnings.Add($"Pile length not set: family \"{symbol.Family.Name}\" has no writable {string.Join("/", LengthParams)} parameter.");
         }
         return (ids, skipped, typesCreated);
     }
 
-    private static FamilySymbol PileSymbol(Document document, JsonElement pile, List<string> typesCreated)
+    private static FamilySymbol PileSymbol(Document document, JsonElement pile, double? depthMm, double? embedmentMm, List<string> typesCreated)
     {
         if (ActionParams.OptionalText(pile, "typeId") is not null)
             return document.GetElement(ActionParams.Id(pile, "typeId")) as FamilySymbol
                 ?? throw new PlanActionException("A pile type no longer exists.");
         var template = document.GetElement(ActionParams.Id(pile, "templateTypeId")) as FamilySymbol
             ?? throw new PlanActionException("The template pile type no longer exists.");
-        var (symbol, created) = PileFoundationPlacer.ResolveOrCreatePileType(document, ActionParams.Number(pile, "diameterMm"), template);
+        var name = ActionParams.OptionalText(pile, "typeName");
+        var (symbol, created) = name is not null && depthMm is { } depth
+            ? PileFoundationPlacer.ResolveOrCreateNamedPileType(document, name, ActionParams.Number(pile, "diameterMm"), depth,
+                embedmentMm ?? PileFoundationPlacer.DefaultEmbedmentMm, template)
+            : PileFoundationPlacer.ResolveOrCreatePileType(document, ActionParams.Number(pile, "diameterMm"), template);
         if (created) typesCreated.Add(symbol.Name);
         return symbol;
+    }
+
+    private static void SetText(Element? element, BuiltInParameter id, string? value)
+    {
+        if (value is not null && element?.get_Parameter(id) is { IsReadOnly: false } parameter) parameter.Set(value);
     }
 
     private static bool SetLength(Element? pile, double lengthMm)
@@ -145,10 +166,10 @@ public sealed class CreatePileCapAction : IPlanAction
         return false;
     }
 
-    private static CurveLoop Outline(JsonElement parameters, double z)
+    private static CurveLoop Outline(JsonElement parameters, string name, double z)
     {
-        if (!parameters.TryGetProperty("outline", out var points) || points.ValueKind != JsonValueKind.Array || points.GetArrayLength() < 3)
-            throw new PlanActionException("The plan item has no cap outline.");
+        if (!parameters.TryGetProperty(name, out var points) || points.ValueKind != JsonValueKind.Array || points.GetArrayLength() < 3)
+            throw new PlanActionException($"The plan item has no {name}.");
         var vertices = points.EnumerateArray()
             .Select(point => point.ValueKind == JsonValueKind.Array && point.GetArrayLength() == 2
                 ? new XYZ(ActionParams.Feet(point[0].GetDouble()), ActionParams.Feet(point[1].GetDouble()), z)

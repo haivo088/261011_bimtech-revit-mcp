@@ -14,7 +14,9 @@ internal static class PileFoundationPlacer
     private const double CapSizeToleranceMm = 300;
 
     /// <summary>Tên tham số family cọc quyết định chiều cao cọc ăn vào đài — set trực tiếp vào biến này thay vì cộng dồn vào cao độ đặt cọc.</summary>
-    private const string PileEmbedmentParam = "Minimum Embedment";
+    public const string PileEmbedmentParam = "Minimum Embedment";
+    /// <summary>Type parameter of BTC-CocTron_BeTong: pile length below the insertion point (the cap bottom).</summary>
+    public const string PileDepthParam = "Depth";
 
     /// <summary>Ngưỡng coi 2 circle là cùng 1 tim cọc (CAD hay vẽ lồng 2 vòng tròn cho 1 cọc).</summary>
     private const double ConcentricTolMm = 20.0;
@@ -417,6 +419,31 @@ internal static class PileFoundationPlacer
             throw new InvalidOperationException($"Family \"{family.Name}\" không có tham số \"{PileTypeMatcher.PileDiameterParam}\" dạng Length sửa được.");
         diameter.Set(UnitUtils.ConvertToInternalUnits(diameterMm, UnitTypeId.Millimeters));
         return (created, true);
+    }
+
+    /// <summary>Pile type <paramref name="name"/> in the family of <paramref name="template"/>: reused when present, else
+    /// duplicated from the template with Diameter, Depth (length below the insertion point) and Minimum Embedment set,
+    /// in a Transaction opened by the caller. Throws InvalidOperationException when the family lacks one of them.</summary>
+    public static (FamilySymbol Symbol, bool Created) ResolveOrCreateNamedPileType(
+        Document doc, string name, double diameterMm, double depthMm, double embedmentMm, FamilySymbol template)
+    {
+        var inFamily = template.Family.GetFamilySymbolIds().Select(doc.GetElement).OfType<FamilySymbol>();
+        if (inFamily.FirstOrDefault(symbol => string.Equals(symbol.Name, name, StringComparison.OrdinalIgnoreCase)) is { } existing)
+            return (existing, false);
+        if (template.Duplicate(name) is not FamilySymbol created)
+            throw new InvalidOperationException("Duplicate did not return a FamilySymbol.");
+        SetTypeLength(created, PileTypeMatcher.PileDiameterParam, diameterMm);
+        SetTypeLength(created, PileDepthParam, depthMm);
+        SetTypeLength(created, PileEmbedmentParam, embedmentMm);
+        return (created, true);
+    }
+
+    private static void SetTypeLength(FamilySymbol symbol, string param, double mm)
+    {
+        var parameter = symbol.LookupParameter(param);
+        if (parameter is null || parameter.StorageType != StorageType.Double || parameter.IsReadOnly)
+            throw new InvalidOperationException($"Family \"{symbol.Family.Name}\" has no writable Length parameter \"{param}\".");
+        parameter.Set(UnitUtils.ConvertToInternalUnits(mm, UnitTypeId.Millimeters));
     }
 
     private static IEnumerable<Element> ExistingInstancesOf(Document doc, string familyName) =>

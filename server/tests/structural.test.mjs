@@ -133,9 +133,12 @@ test("level and grid proposals forward their input unchanged", async (t) => {
   assert.equal((await client.callTool({ name: "propose_beams_from_data", arguments: beamArgs })).isError, false);
   const slabArgs = { dataPath: "D:/DuAn/3_output/MB_KC_Tang2_slab.json", floorTypeId: "777" };
   assert.equal((await client.callTool({ name: "propose_floors_from_data", arguments: slabArgs })).isError, false);
+  const pileArgs = { dataPath: "D:/DuAn/3_output/MB_DaiMong_pile.json", capLevelId: "353872", withLot: true };
+  assert.equal((await client.callTool({ name: "propose_piles_from_data", arguments: pileArgs })).isError, false);
   assert.deepEqual(requests.map((request) => request.method),
     ["propose_levels", "propose_grids", "propose_grids_from_data", "propose_columns_from_data", "propose_walls_from_data",
-      "propose_beams_from_data", "propose_floors_from_data"]);
+      "propose_beams_from_data", "propose_floors_from_data", "propose_piles_from_data"]);
+  assert.deepEqual(requests[7].params, pileArgs);
   assert.deepEqual(requests[5].params, beamArgs);
   assert.deepEqual(requests[6].params, slabArgs);
   assert.deepEqual(requests[3].params, columnArgs);
@@ -178,6 +181,10 @@ test("level and grid proposals reject malformed input before contacting Revit", 
     { name: "propose_floors_from_data", arguments: { dataPath: "D:/DuAn/slab.dxf" } },
     { name: "propose_floors_from_data", arguments: { dataPath: "D:/DuAn/slab.json", floorTypeId: "abc" } },
     { name: "propose_beams_from_data", arguments: { dataPath: "D:/DuAn/beam.csv" } },
+    { name: "propose_piles_from_data", arguments: {} },
+    { name: "propose_piles_from_data", arguments: { dataPath: "D:/DuAn/pile.dwg" } },
+    { name: "propose_piles_from_data", arguments: { dataPath: "D:/DuAn/pile.json", capDataPath: "D:/DuAn/cap.csv" } },
+    { name: "propose_piles_from_data", arguments: { dataPath: "D:/DuAn/pile.json", capLevelId: "L0" } },
     { name: "propose_beams_from_data", arguments: { dataPath: "D:/DuAn/beam.json", types: { "350x600": "new" } } },
   ];
   for (const call of invalidCalls) {

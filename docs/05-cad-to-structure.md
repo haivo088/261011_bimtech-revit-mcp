@@ -127,6 +127,19 @@ Kiểm thử: `tests/Bimtech.RevitMcp.Planning.Tests/BeamDataTests.cs` với fil
 
 Kiểm thử: `tests/Bimtech.RevitMcp.Planning.Tests/SlabDataTests.cs` với file thật `Data/MB_KC_Tang2_slab.json` (1 sàn, 32 lỗ).
 
+## Cọc và đài từ dữ liệu sạch (không cần CAD import)
+
+`propose_piles_from_data(dataPath)` đọc `<tên>_pile.json` (chuẩn `pile/1.1`) và `<tên>_cap.json` cạnh nó (chuẩn `cap/1.0`; khác chỗ thì `capDataPath`). Bộ trích xuất đọc mặt bằng móng qua InnoCAD: cọc trong block đài (vị trí, đường kính, ký hiệu từ thuộc tính động), đường bao đài và đường bao **bê tông lót** vẽ trong bản vẽ, **bảng quy ước móng** cho bề dày và cao độ mặt đài theo hatch phủ. Chiều dài cọc, ngàm vào đài lấy từ `_fix.json` vì bản vẽ không ghi.
+
+1. Đọc và kiểm tra (`addin/Data/PileDataReader`): sai `schema` (cọc `pile/1.0` chưa có cao độ), đơn vị khác mm, thiếu `length_mm` / `embed_mm`, bề dày ≤ 0, đường bao dưới 3 điểm thì từ chối; hai file khác ảnh chụp hay khác lưới thì ghi vào `dataIssues`.
+2. **Kiểm tra gốc** như cột; **level** = `capLevelId` hoặc level ở cao độ mặt đài phổ biến nhất (MB_DaiMong: `Level 0` ở −650); mỗi đài lệch level tới mặt đài của nó (`capOffsetMm`, đài lõi −950).
+3. **Mỗi đài một mục** `create_pile_cap` (`addin/Data/PileDataPlanner`): đường bao đài, Mark = tên đài, lót theo **đường bao lót vẽ trong bản vẽ** (`lotOutline`, mặt lót = đáy đài), các cọc với Mark = số hiệu cọc, Comments = ký hiệu bản vẽ (KN1…). Cọc có đỉnh trong dữ liệu khác đáy đài + ngàm thì **chặn** đài đó; cọc ngoài đài gom vào `P-NOCAP` (chặn).
+4. **Cọc:** đặt tại đáy đài; family `BTC-CocTron_BeTong` có gốc chèn ở đáy đài, thân nhô lên `Minimum Embedment` và xuống `Depth` (tham số Type; `Length` không điều khiển hình). Type `D<d>_L<chiều dài>` với `Depth` = chiều dài − ngàm: dùng lại nếu đúng Diameter/Depth, chưa có thì tạo lúc ghi (`PileFoundationPlacer.ResolveOrCreateNamedPileType`), có mà sai thì chặn.
+5. **Type đài:** Foundation Slab đúng bề dày (trừ Type lót) → tạo `BTC-DaiMong_<bề dày>` lúc ghi từ `BTC-DaiMong_1500` → chặn. **Type lót:** `lotFloorTypeId` → `BTC-BeTongLot_100`, bề dày phải bằng `lean_mm` của dữ liệu. Thiếu family hay Type: `load_default_family kind=pile` (hỏi người dùng trước). Có sẵn 90%, tạo mới 45%.
+6. Join cọc với đài và lót của chính nó; đài, lót, cọc đã có ở đúng chỗ thì bỏ qua lúc ghi.
+
+Kiểm thử: `tests/Bimtech.RevitMcp.Planning.Tests/PileDataTests.cs` với file thật `Data/MB_DaiMong_pile.json` + `_cap.json` (51 đài, 128 cọc).
+
 ## Vách và sàn (đi qua cửa sổ duyệt)
 
 **Vách:** `scan_cad_walls` → `propose_walls` → duyệt → `commit_plan`.
