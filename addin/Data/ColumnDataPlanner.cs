@@ -36,6 +36,9 @@ public static class ColumnDataPlanner
             Format(data.IsChecked ? ColumnDataText.Checked : ColumnDataText.NotChecked, data.Checks.DynSizeOk, data.Columns.Count),
         };
         if (originProblem is not null) common.Add(Format(DataText.OriginProblem, originProblem));
+        if (data.Adjustments is { Any: true } a)
+            common.Add(Format(ColumnDataText.Adjusted, a.AnglesSnapped, a.MaxAngleDevDeg, a.WorstAngleAt ?? "-",
+                a.SizesSnapped, a.MaxSizeDevMm, a.WorstSizeAt ?? "-"));
 
         var hidden = data.Columns.Where(c => c.Kind == "hidden").ToList();
         var items = new List<PlanItem>();

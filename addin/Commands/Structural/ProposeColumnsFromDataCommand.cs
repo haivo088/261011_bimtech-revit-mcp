@@ -16,10 +16,13 @@ namespace Bimtech.RevitMcp.Commands.Structural;
 // the Project Base Point (as propose_grids_from_data built it); the command checks that the model's origin grids are
 // there. Items are the same create_columns items as propose_columns. Read-only: saves a plan, no Transaction.
 //   - Levels: baseLevelId / topLevelId, else the data's meta.level ("Level 2", top "next" = next level up).
-//   - Type per type name: "types" entry (type ID or "new") -> existing type with matching b/h -> b x h type in
-//     templateFamilyId or the company family BTC-CotCN_BeTong -> Blocked.
-//   - Round columns (column/1.1 shape "round"): "types" entry -> existing round type of that diameter (b, no h) ->
-//     D<d> type in templateRoundFamilyId or the company family BTC-CotTron_BeTong -> Blocked.
+//   - Type per type name: "types" entry (type ID or "new") -> the type the storey below used for the same member
+//     names (BTC-TenCauKien), when its size matches -> existing type with matching b/h (a square family with only b
+//     counts for b = h) -> b x h type in templateFamilyId or the company family BTC-CotCN_BeTong -> Blocked.
+//   - Round columns (column/1.1 shape "round"): "types" entry -> the storey below's round type, when its diameter
+//     matches -> existing round type of that diameter (b, no h) -> D<d> type in templateRoundFamilyId or the company
+//     family BTC-CotTron_BeTong -> Blocked.
+//   - dryRun: everything above, but no plan and no review window; returns the groups, their type and what blocks them.
 public sealed class ProposeColumnsFromDataCommand(PlanService plans, ReviewWindowHost review, ModelChangeTracker changes) : IRevitCommand
 {
     public string Method => "propose_columns_from_data";
@@ -48,6 +51,16 @@ public sealed class ProposeColumnsFromDataCommand(PlanService plans, ReviewWindo
             : DefaultFamilies.Find(document, DefaultFamilies.RoundColumnFamilyName);
         var roundTypes = data.Columns.Where(c => c.IsRound).Select(c => c.Type).ToHashSet(StringComparer.Ordinal);
         var available = ColumnTypeMatcher.CollectColumnTypes(document);
+        var below = TypesBelow(document, baseLevel);
+        FamilySymbol? BelowType(string type)
+        {
+            // The type most columns of these member names used on the storey below.
+            var names = data.Columns.Where(c => c.Type == type && c.Name is not null).Select(c => c.Name!).Distinct();
+            return names.SelectMany(n => below.TryGetValue(n, out var ids) ? ids : [])
+                .GroupBy(id => id).OrderByDescending(g => g.Count()).Select(g => document.GetElement(g.Key) as FamilySymbol)
+                .FirstOrDefault(s => s is not null);
+        }
+        var dryRun = p.GetBool("dryRun", false);
 
         var basePoint = BasePoint.GetProjectBasePoint(document).Position;
         var (baseX, baseY) = (UnitConvert.Length(basePoint.X), UnitConvert.Length(basePoint.Y));
@@ -55,10 +68,38 @@ public sealed class ProposeColumnsFromDataCommand(PlanService plans, ReviewWindo
         var result = ColumnDataPlanner.BuildItems(
             data, baseX, baseY, RevitJson.Id(baseLevel.Id), RevitJson.Id(topLevel.Id),
             (type, b, h) => roundTypes.Contains(type)
-                ? ChooseRoundType(document, type, b, assigned, available, roundFamily)
-                : ChooseType(document, type, b, h, assigned, available, templateFamily),
+                ? ChooseRoundType(document, type, b, assigned, available, roundFamily, BelowType(type))
+                : ChooseType(document, type, b, h, assigned, available, templateFamily, BelowType(type)),
             (x, y) => existing.Find(new XYZ(Feet(x), Feet(y), 0)) is not null,
             DataPlacement.CheckOrigin(document, data.Source.Origin, basePoint));
+
+        if (dryRun)
+            return new
+            {
+                dryRun = true,
+                groups = result.Items.Count,
+                columns = result.Items.Sum(item => item.Params.GetProperty("columns").GetArrayLength()),
+                items = result.Items.Select(i => new
+                {
+                    i.ItemId,
+                    tier = i.Tier.ToString(),
+                    columns = i.Params.GetProperty("columns").GetArrayLength(),
+                    summary = i.Params.GetProperty("summary").GetString(),
+                    typeId = i.Params.GetProperty("typeId").GetString(),
+                    reason = i.Tier == PlanTier.Blocked ? i.Reasons.FirstOrDefault() : null,
+                }),
+                blockedGroups = result.Items.Where(i => i.Tier == PlanTier.Blocked).Select(i => i.ItemId),
+                baseLevel = StructuralJson.Ref(baseLevel),
+                topLevel = StructuralJson.Ref(topLevel),
+                skippedExisting = result.SkippedExisting,
+                hidden = result.Hidden.Select(c => c.GridRef),
+                adjustments = data.Adjustments,
+                dataChecked = data.IsChecked,
+                dataIssues = data.Issues,
+                emptyCrossings = data.EmptyCrossings,
+                note = "Dry run: no plan, no review window, nothing changed. Fix the blocked groups ('types', "
+                    + "templateFamilyId, load_default_family), then call again without dryRun.",
+            };
 
         if (result.Items.Count == 0)
             return new
@@ -99,6 +140,7 @@ public sealed class ProposeColumnsFromDataCommand(PlanService plans, ReviewWindo
             skippedExisting = result.SkippedExisting,
             hidden = result.Hidden.Select(c => c.GridRef),
             source = data.Source,
+            adjustments = data.Adjustments,
             dataChecked = data.IsChecked,
             dataIssues = data.Issues,
             emptyCrossings = data.EmptyCrossings,
@@ -110,9 +152,25 @@ public sealed class ProposeColumnsFromDataCommand(PlanService plans, ReviewWindo
         };
     }
 
+    // Member name (BTC-TenCauKien) -> type IDs of the columns whose top is this base level (one per column).
+    private static Dictionary<string, List<ElementId>> TypesBelow(Document document, Level baseLevel)
+    {
+        var map = new Dictionary<string, List<ElementId>>(StringComparer.Ordinal);
+        foreach (var column in new FilteredElementCollector(document).OfCategory(BuiltInCategory.OST_StructuralColumns)
+                     .OfClass(typeof(FamilyInstance)).Cast<FamilyInstance>())
+        {
+            if (column.get_Parameter(BuiltInParameter.FAMILY_TOP_LEVEL_PARAM)?.AsElementId() != baseLevel.Id) continue;
+            var name = column.LookupParameter(Planning.Actions.CreateColumnsAction.MemberNameParam)?.AsString();
+            if (string.IsNullOrWhiteSpace(name)) continue;
+            if (!map.TryGetValue(name, out var ids)) map[name] = ids = [];
+            ids.Add(column.GetTypeId());
+        }
+        return map;
+    }
+
     private static ColumnTypeChoice ChooseType(
         Document document, string type, double b, double h, IReadOnlyDictionary<string, string> assigned,
-        IReadOnlyList<FamilySymbol> available, Family? family)
+        IReadOnlyList<FamilySymbol> available, Family? family, FamilySymbol? below)
     {
         var size = $"{b:0}x{h:0}";
         if (assigned.TryGetValue(type, out var typeId) && typeId != StructuralJson.NewType)
@@ -120,6 +178,8 @@ public sealed class ProposeColumnsFromDataCommand(PlanService plans, ReviewWindo
             var symbol = StructuralJson.RequireType(document, typeId, $"types.{type}", BuiltInCategory.OST_StructuralColumns, "propose_columns_from_data");
             return new ColumnTypeChoice(RevitJson.Id(symbol.Id), null, $"Type {symbol.Name}", null);
         }
+        if (typeId is null && below is not null && ColumnTypeMatcher.IsMatch(below, b, h))
+            return new ColumnTypeChoice(RevitJson.Id(below.Id), null, Format(ColumnDataText.TypeBelow, below.Name, below.FamilyName), null);
         if (typeId is null && ColumnTypeMatcher.FindExactMatch(b, h, available, s => s) is { } exact)
             return new ColumnTypeChoice(RevitJson.Id(exact.Id), null, $"Type {exact.Name} ({exact.FamilyName})", null);
         return family is not null
@@ -129,7 +189,7 @@ public sealed class ProposeColumnsFromDataCommand(PlanService plans, ReviewWindo
 
     private static ColumnTypeChoice ChooseRoundType(
         Document document, string type, double diameter, IReadOnlyDictionary<string, string> assigned,
-        IReadOnlyList<FamilySymbol> available, Family? family)
+        IReadOnlyList<FamilySymbol> available, Family? family, FamilySymbol? below)
     {
         var size = ColumnPlacer.RoundTypeName(diameter);
         if (assigned.TryGetValue(type, out var typeId) && typeId != StructuralJson.NewType)
@@ -139,6 +199,8 @@ public sealed class ProposeColumnsFromDataCommand(PlanService plans, ReviewWindo
                 throw RpcException.InvalidParams($"types.{type}", $"type {symbol.Name} is not a round column type (b = diameter, no h).");
             return new ColumnTypeChoice(RevitJson.Id(symbol.Id), null, $"Type {symbol.Name}", null);
         }
+        if (typeId is null && below is not null && ColumnTypeMatcher.IsRoundMatch(below, diameter))
+            return new ColumnTypeChoice(RevitJson.Id(below.Id), null, Format(ColumnDataText.TypeBelow, below.Name, below.FamilyName), null);
         if (typeId is null && ColumnTypeMatcher.FindExactRoundMatch(diameter, available, s => s) is { } exact)
             return new ColumnTypeChoice(RevitJson.Id(exact.Id), null, $"Type {exact.Name} ({exact.FamilyName})", null);
         return family is not null

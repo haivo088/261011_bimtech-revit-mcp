@@ -78,17 +78,21 @@ Phần đọc và lập mục không dùng Revit API, có kiểm thử trong `te
 
 `propose_columns_from_data(dataPath)` đọc `<tên>_column.json` (chuẩn `column/1.x`) do bộ trích xuất bên ngoài sinh ra. Toạ độ cột tính **từ gốc lưới** của `grid/1.0`, nên phải dựng trục bằng `propose_grids_from_data` trước.
 
-1. Đọc và kiểm tra (`addin/Data/ColumnDataReader`): sai `schema`, đơn vị khác mm, góc khác 0/90, kích thước ≤ 0 thì từ chối.
+1. Đọc và kiểm tra (`addin/Data/ColumnDataReader`): sai `schema`, đơn vị khác mm, góc lệch 0/90 quá 0,01°, kích thước ≤ 0 thì từ chối. Sai số nhỏ của CAD được nắn và báo (`adjustments`, một dòng lý do trong mục): góc lệch ≤ 0,01° (theo mod 180) tính là 0/90; trong một tên type, kích thước lệch ≤ 1 mm so với kích thước thiết kế lấy kích thước thiết kế. Kích thước thiết kế: bảng `types` (`[type, shape, b, h, d, count]`) → tên type (`C300x600`, `D1300`) → trung vị làm tròn mm. Lệch > 1 mm thì vẫn từ chối ("mixes shapes or sizes").
 2. **Kiểm tra gốc:** hai trục của `meta.origin` (vd `A` và `1`) phải đi qua Project Base Point (sai số 1 mm). Nếu lệch hoặc thiếu trục, mọi mục còn 40% (phải xem) kèm lý do. Nếu không kiểm tra, cột sẽ lệch cả loạt.
 3. **Level:** `baseLevelId` / `topLevelId`, hoặc theo tên `meta.level.base`; đỉnh `next` = level kế trên theo cao độ.
 4. **Mỗi loại một mục** `create_columns` (`addin/Data/ColumnDataPlanner`), **cùng params với `propose_columns`**: `angleDeg = 0`, `lengthMm` theo X, `widthMm` theo Y; `ColumnPlacer` tự xoay Type b×h cho khớp.
 5. **Loại cột:** `visible` dựng; `planted` (cột cấy) là mục riêng `K-<type>-cay`, luôn phải xem; `hidden` không dựng, chỉ liệt kê; không rõ loại thì phải xem.
-6. **Type:** `types` (ID hoặc `"new"`) → Type có sẵn đúng b/h → Type b×h mới trong `templateFamilyId` hoặc `BTC-CotCN_BeTong` → Blocked. Mục sắp tạo Type mới có độ tin cậy 45% (phải xem); dùng Type có sẵn và dữ liệu đã kiểm tra thì 90% (tự duyệt).
+6. **Type:** `types` (ID hoặc `"new"`) → Type mà **tầng dưới** đã dùng cho cùng tên cấu kiện (`BTC-TenCauKien` của cột có level đỉnh = level đáy đang dựng), nếu đúng kích thước → Type có sẵn đúng b/h (family vuông chỉ có `b` như `M_Concrete-Square-Column` tính khi b = h; nhận theo tên family có `square`/`vuong`, nên family đó không bị coi là cột tròn) → Type b×h mới trong `templateFamilyId` hoặc `BTC-CotCN_BeTong` → Blocked. Mục sắp tạo Type mới có độ tin cậy 45% (phải xem); dùng Type có sẵn và dữ liệu đã kiểm tra thì 90% (tự duyệt).
 7. Cột đã có trong model tại đó (mọi family, cùng khoảng cao độ) bỏ qua lúc propose và lúc commit.
 8. **Cột tròn (`column/1.1`):** thêm các cột không bắt buộc `shape` (`rect` | `round`), `d` (đường kính; khi đó `b`, `h`, `rotation_deg` để `null`) và `name` (tên cấu kiện). Một tên type chỉ một hình dạng, một kích thước, sai thì từ chối file. Type cột tròn = Type có `b` (đường kính) mà **không có** `h` (như `M_Concrete-Round-Column` của Revit): `types` → Type tròn có sẵn đúng đường kính → Type `D<d>` tạo trong `templateRoundFamilyId` hoặc `BTC-CotTron_BeTong` (`load_default_family kind=round_column`) → Blocked. Mục có params `shape: "round"`, `diameterMm`.
 9. **Tên cấu kiện** (`name`) ghi vào tham số dự án `BTC-TenCauKien` (quy tắc dựng model công ty, PL3), **không ghi Mark** (Mark phải duy nhất). Model chưa có tham số đó thì commit vẫn dựng cột và trả `warnings`.
 
-Kết quả trả về kèm `dataIssues`, `emptyCrossings`, `hidden`, `wallLikeLeftForWalls` (đường bao giống vách để bước vách). Phần đọc và lập mục không dùng Revit API, có kiểm thử trong `tests/Bimtech.RevitMcp.Planning.Tests/ColumnDataTests.cs` với file thật `Data/MB_KC_Tang2_column.json` (51 cột).
+10. **`dryRun: true`:** chỉ kiểm tra, không tạo plan, không mở cửa sổ duyệt: trả từng nhóm (Type, số cột, Blocked kèm lý do). Dùng trước khi chưa chắc Type để không phải huỷ plan đang chờ duyệt.
+
+Ảnh chụp cột trước/sau QC: command set `columns/snapshot` (`send_code script="columns/snapshot" args={label, levels, outPath}`), ghi JSON + CSV khoá UniqueId.
+
+Kết quả trả về kèm `adjustments`, `dataIssues`, `emptyCrossings`, `hidden`, `wallLikeLeftForWalls` (đường bao giống vách để bước vách). Phần đọc và lập mục không dùng Revit API, có kiểm thử trong `tests/Bimtech.RevitMcp.Planning.Tests/ColumnDataTests.cs` với file thật `Data/MB_KC_Tang2_column.json` (51 cột).
 
 ## Vách từ dữ liệu sạch (không cần CAD import)
 

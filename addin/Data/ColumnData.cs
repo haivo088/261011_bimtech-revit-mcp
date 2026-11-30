@@ -49,6 +49,15 @@ public sealed record ColumnDataSource(
 // Results of the checks done outside Revit.
 public sealed record ColumnDataChecks(bool Rectangles, bool NoDuplicates, int DynSizeOk, int Overlaps);
 
+// What the reader evened out within its tolerances: rotations taken as 0 / 90 and sizes taken as the design size,
+// with the largest change and the column (grid_ref) where it happened.
+public sealed record ColumnDataAdjust(
+    int AnglesSnapped, double MaxAngleDevDeg, string? WorstAngleAt, int SizesSnapped, double MaxSizeDevMm, string? WorstSizeAt)
+{
+    public static readonly ColumnDataAdjust None = new(0, 0, null, 0, 0, null);
+    public bool Any => AnglesSnapped > 0 || SizesSnapped > 0;
+}
+
 public sealed record ColumnDataSet(
     ColumnDataSource Source,
     IReadOnlyList<DataColumn> Columns,
@@ -56,8 +65,11 @@ public sealed record ColumnDataSet(
     IReadOnlyList<string> EmptyCrossings,
     int WallLike,
     IReadOnlyList<string> Issues,
-    IReadOnlyList<string> Decisions)
+    IReadOnlyList<string> Decisions,
+    ColumnDataAdjust? Adjust = null)
 {
+    public ColumnDataAdjust Adjustments => Adjust ?? ColumnDataAdjust.None;
+
     // Data checked well enough to start approved: rectangles, no duplicates, every design size equals the drawing.
     public bool IsChecked => Checks.Rectangles && Checks.NoDuplicates && Checks.Overlaps == 0 && Checks.DynSizeOk == Columns.Count;
 }

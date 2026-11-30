@@ -20,5 +20,8 @@ internal static class ColumnDataText
     public const string NoTypeProblem = "Chưa có Type cột {0}: gán trong 'types', truyền templateFamilyId hoặc load_default_family kind=column.";
     public const string Round = "Cột tròn D{0:0}: Type D<d> có tham số b = đường kính, không có h.";
     public const string Names = "Tên cấu kiện (ghi vào BTC-TenCauKien): {0}";
+    public const string TypeBelow = "Type {0} ({1}), như tầng dưới cùng tên cấu kiện";
+    public const string Adjusted = "Đã nắn sai số nhỏ của dữ liệu: {0} cột góc về 0/90° (lệch lớn nhất {1:0.######}° tại {2}), "
+        + "{3} cột về kích thước thiết kế (lệch lớn nhất {4:0.###} mm tại {5}).";
     public const string NoRoundTypeProblem = "Chưa có Type cột tròn {0}: gán trong 'types', truyền templateRoundFamilyId hoặc load_default_family kind=round_column.";
 }

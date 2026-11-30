@@ -168,12 +168,19 @@ export const proposeColumnsFromData = defineTool({
     + " command checks that the model's origin grids are there and flags every group if not. One review item per column"
     + " type (b x h, e.g. C350x1400); planted columns get their own item, hidden columns are not built, columns already in"
     + " the model are skipped. Levels: baseLevelId / topLevelId, else the file's meta.level (top \"next\" = next level up)."
-    + " Type per type name: 'types' entry, else an existing type with matching b/h, else a b x h type in templateFamilyId or"
+    + " Type per type name: 'types' entry, else the type the storey below used for the same member names (BTC-TenCauKien)"
+    + " when its size matches, else an existing type with matching b/h (a square family with only b, e.g."
+    + " M_Concrete-Square-Column, counts when b = h), else a b x h type in templateFamilyId or"
     + " the company family BTC-CotCN_BeTong (load_default_family kind=column), else Blocked. Round columns (column/1.1"
-    + " shape \"round\", diameter d): 'types' entry, else an existing round type of that diameter (b = diameter, no h),"
+    + " shape \"round\", diameter d): 'types' entry, else the storey below's round type, else an existing round type of"
+    + " that diameter (b = diameter, no h),"
     + " else a D<d> type in templateRoundFamilyId or BTC-CotTron_BeTong (load_default_family kind=round_column), else"
-    + " Blocked. Member names (column/1.1 name, e.g. C2) are written to the project parameter BTC-TenCauKien, never to"
-    + " Mark. Tell the user the file's dataIssues and empty grid crossings. Opens the review window in Revit and returns"
+    + " Blocked. Small CAD noise is accepted: rotations within 0.01 deg of 0/90 count as 0/90, sizes within 1 mm of the"
+    + " design size (types table, else the type name C300x600 / D1300) take the design size; 'adjustments' gives the"
+    + " largest change. Member names (column/1.1 name, e.g. C2) are written to the project parameter BTC-TenCauKien, never to"
+    + " Mark. Tell the user the file's dataIssues and empty grid crossings. dryRun=true checks only: no plan, no review"
+    + " window, returns each group's type and the blocked groups; use it first when types are unsure, so a plan never has"
+    + " to be cancelled under review. Otherwise opens the review window in Revit and returns"
     + " a planId at once; then wait_for_plan or get_plan_status and commit_plan.",
   inputSchema: {
     dataPath: z.string().min(1).max(1024).regex(/\.json$/i)
@@ -186,6 +193,8 @@ export const proposeColumnsFromData = defineTool({
     templateRoundFamilyId: elementId.optional()
       .describe("Round column family (b = diameter, no h) in which to create D<d> types for round type names;"
         + " default: BTC-CotTron_BeTong when loaded."),
+    dryRun: z.boolean().optional()
+      .describe("Check only (default false): no plan and no review window; returns groups, their type and blocked groups."),
   },
   annotations: propose,
   timeoutMs: 120000,

@@ -1,0 +1,25 @@
+{
+  "description": "Chụp ảnh cột kết cấu để so trước/sau QC (bước 4): mỗi cột một dòng, khoá UniqueId, gồm Mark, BTC-TenCauKien, family/type, hình (rect/square/round), b/h của type, level + offset đáy/đỉnh, tâm x/y (mm, toạ độ nội bộ), góc xoay, lật gương, cột xiên, thể tích. Có outPath thì ghi JSON + CSV cùng tên và chỉ trả tóm tắt.",
+  "write": false,
+  "params": [
+    {
+      "name": "label",
+      "type": "string",
+      "description": "Tên ảnh chụp, vd \"AI_truocQC\" hoặc \"sauQC\"."
+    },
+    {
+      "name": "levels",
+      "type": "string[]",
+      "description": "Chỉ lấy cột có level đáy là các level này (tên); bỏ trống = mọi cột."
+    },
+    {
+      "name": "outPath",
+      "type": "string",
+      "description": "Đường dẫn file .json để ghi (ghi thêm .csv cùng tên); bỏ trống = trả toàn bộ dòng trong kết quả."
+    }
+  ],
+  "notes": [
+    "2026-12-01: tạo theo mẫu ảnh chụp dầm KCI-TangLung_beam_snapshot_*.json (cùng khối snapshot/doc/created/count/vol + mảng cấu kiện) để bước 4 không phải viết send_code.",
+    "Cột vuông chỉ có b (M_Concrete-Square-Column) ghi shape \"square\", h = null; nhận theo tên family như ColumnTypeMatcher."
+  ]
+}

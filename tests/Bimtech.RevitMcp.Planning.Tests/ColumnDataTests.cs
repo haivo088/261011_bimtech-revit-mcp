@@ -58,6 +58,64 @@ public sealed class ColumnDataTests
         Assert.Contains(field, error.Message);
     }
 
+    // ---- tolerance (KCI-S-02-106: fitted angles -2.8e-12 and sizes 299.87 failed twice before) ----
+
+    [Theory]
+    [InlineData("-2.8e-12", 0)]
+    [InlineData("0.009", 0)]
+    [InlineData("179.995", 0)]
+    [InlineData("90.004", 90)]
+    [InlineData("-90.002", 90)]
+    public void A_rotation_within_a_hundredth_of_a_degree_counts_as_0_or_90(string rotation, double expected)
+    {
+        var data = ColumnDataReader.Parse(Minimal().Replace(",0,\"A-1\"", $",{rotation},\"A-1\""));
+
+        Assert.Equal(expected, data.Columns.Single().RotationDeg);
+        Assert.Equal(1, data.Adjustments.AnglesSnapped);
+        Assert.Equal("A-1", data.Adjustments.WorstAngleAt);
+    }
+
+    [Fact]
+    public void A_rotation_off_by_more_than_the_tolerance_is_refused()
+    {
+        var error = Assert.Throws<DataFileException>(() => ColumnDataReader.Parse(Minimal().Replace(",0,\"A-1\"", ",0.02,\"A-1\"")));
+        Assert.Contains("rotation_deg", error.Message);
+    }
+
+    [Fact]
+    public void Sizes_within_1_mm_take_the_design_size_from_the_type_name_and_report_the_largest_change()
+    {
+        var data = ColumnDataReader.Parse(TwoOfAType("350.13,1399.9", "349.6,1400"));
+
+        Assert.All(data.Columns, c => Assert.Equal((350.0, 1400.0), (c.B, c.H)));
+        Assert.Equal((2, 0.4, "B-1"), (data.Adjustments.SizesSnapped, Math.Round(data.Adjustments.MaxSizeDevMm, 6), data.Adjustments.WorstSizeAt));
+        Assert.Contains(Plan(data).Items.Single().Reasons, r => r.Contains("Đã nắn sai số nhỏ") && r.Contains("B-1"));
+    }
+
+    [Fact]
+    public void The_types_table_size_wins_over_the_type_name()
+    {
+        var json = TwoOfAType("349.5,1400", "350,1400").Replace("\"columns\":",
+            "\"types\":{\"cols\":[\"type\",\"shape\",\"b\",\"h\",\"d\",\"count\"],\"rows\":[[\"C350x1400\",\"rect\",349.5,1400,null,2]]},\"columns\":");
+
+        Assert.All(ColumnDataReader.Parse(json).Columns, c => Assert.Equal(349.5, c.B));
+    }
+
+    [Fact]
+    public void A_size_off_by_more_than_1_mm_is_still_a_different_type()
+    {
+        var error = Assert.Throws<DataFileException>(() => ColumnDataReader.Parse(TwoOfAType("350,1400", "352,1400")));
+        Assert.Contains("mixes shapes or sizes", error.Message);
+        Assert.Contains("B-1", error.Message);
+    }
+
+    [Fact]
+    public void Exact_data_is_not_adjusted()
+    {
+        Assert.False(Fixture().Adjustments.Any);
+        Assert.DoesNotContain(Plan(Fixture()).Items.SelectMany(i => i.Reasons), r => r.Contains("Đã nắn"));
+    }
+
     // ---- review items ----
 
     [Fact]
@@ -223,6 +281,15 @@ public sealed class ColumnDataTests
                     "rows":[["C350x1400","visible",0,0,350,1400,0,"A-1"]]},
          "checks":{"rectangles":true,"no_duplicates":true,"dyn_size_ok":1,"overlaps":0}}
         """;
+
+    // Two C350x1400 columns at A-1 and B-1 with the given "b,h".
+    private static string TwoOfAType(string first, string second) =>
+        """
+        {"meta":{"schema":"column/1.0","unit":"mm","level":{"base":"Level 2","top":"next"}},
+         "columns":{"cols":["type","kind","x","y","b","h","rotation_deg","grid_ref"],
+                    "rows":[["C350x1400","visible",0,0,FIRST,0,"A-1"],["C350x1400","visible",8000,0,SECOND,0,"B-1"]]},
+         "checks":{"rectangles":true,"no_duplicates":true,"dyn_size_ok":2,"overlaps":0}}
+        """.Replace("FIRST", first).Replace("SECOND", second);
 
     // Two round D1300 columns (b, h, rotation null) and one rectangular 250x600, as KCI-S-02-104 gives them.
     private static string Round() =>
