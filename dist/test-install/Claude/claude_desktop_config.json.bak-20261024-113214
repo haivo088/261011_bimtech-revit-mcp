@@ -1,0 +1,21 @@
+{
+    "mcpServers":  {
+                       "other-server":  {
+                                            "command":  "other.exe"
+                                        },
+                       "bimtech-revit-mcp":  {
+                                                 "command":  "D:\\001. BIMTECH PROJECT\\261011_bimtech-revit-mcp\\dist\\test-install\\app\\node\\node.exe",
+                                                 "args":  [
+                                                              "D:\\001. BIMTECH PROJECT\\261011_bimtech-revit-mcp\\dist\\test-install\\app\\server\\index.mjs"
+                                                          ],
+                                                 "env":  {
+                                                             "REVIT_MCP_HOST":  "127.0.0.1",
+                                                             "REVIT_MCP_PORT":  "8081",
+                                                             "REVIT_MCP_TIMEOUT_MS":  "15000"
+                                                         }
+                                             }
+                   },
+    "preferences":  {
+                        "keep":  true
+                    }
+}

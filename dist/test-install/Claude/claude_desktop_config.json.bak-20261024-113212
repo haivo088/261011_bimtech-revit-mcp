@@ -1,0 +1,1 @@
+{ "mcpServers": { "other-server": { "command": "other.exe" } }, "preferences": { "keep": true } }

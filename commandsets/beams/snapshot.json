@@ -1,0 +1,13 @@
+{
+  "description": "Chụp ảnh dầm (Structural Framing) để so trước/sau QC (bước 4): mỗi dầm một dòng, khoá UniqueId, gồm Mark, BTC-TenCauKien, family/type, b/h, level, đường tim x1/y1/z1/x2/y2/z2 (mm tính từ Project Base Point, cùng hệ dữ liệu beam/1.x), dầm cong cx/cy/r, dài, offset hai đầu, căn chỉnh z/y, cho phép nối hai đầu, thể tích. Có outPath thì ghi JSON + CSV cùng tên và chỉ trả tóm tắt.",
+  "write": false,
+  "params": [
+    { "name": "label", "type": "string", "description": "Tên ảnh chụp, vd \"AI_truocQC\" hoặc \"sauQC\"." },
+    { "name": "levels", "type": "string[]", "description": "Chỉ lấy dầm có Reference Level là các level này (tên); bỏ trống = mọi dầm." },
+    { "name": "outPath", "type": "string", "description": "Đường dẫn file .json để ghi (ghi thêm .csv cùng tên); bỏ trống = trả toàn bộ dòng trong kết quả." }
+  ],
+  "notes": [
+    "2026-12-01: đóng gói từ send_code tay của phiên dầm tầng lửng KCI (29/11); cùng cột với ảnh KCI-TangLung_beam_snapshot_*.json, thêm name và pbp.",
+    "Ảnh cũ không có pbp (toạ độ gốc nội bộ); beams/compare tự cộng pbp của từng file nên so được ảnh cũ với ảnh mới."
+  ]
+}

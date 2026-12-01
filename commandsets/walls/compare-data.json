@@ -1,0 +1,19 @@
+{
+  "description": "So ảnh chụp vách (walls/snapshot) với dữ liệu wall/1.x (<tên>_wall.json) sau khi dựng (bước 2): ghép từng vách dữ liệu với vách trong ảnh theo hai đầu tim (cho phép đảo chiều, 1-1, lệch nhỏ nhất trước), báo lệch > tolMm, sai bề dày, sai type (<typePrefix><bề dày>), offset đáy/đỉnh khác 0 hoặc không gắn tầng trên, vách không kết cấu, vách thiếu / thừa; ok = vách không lỗi nào. Chỉ đọc file, không đụng model.",
+  "write": false,
+  "params": [
+    { "name": "snapshotPath", "type": "string", "description": "Ảnh chụp vách .json (walls/snapshot), vd ..._wall_snapshot_AI_truocQC.json." },
+    { "name": "dataPath", "type": "string", "description": "Dữ liệu vách wall/1.x (.json), vd KCI-S-02-107_wall.json." },
+    { "name": "levels", "type": "string[]", "description": "Chỉ xét vách trong ảnh có level đáy là các level này; bỏ trống = mọi vách trong ảnh." },
+    { "name": "tolMm", "type": "number", "default": 5, "description": "Đầu vách lệch quá giá trị này (mm) thì báo lệch hình." },
+    { "name": "nearMm", "type": "number", "default": 500, "description": "Chỉ ghép cặp có đầu vách lệch tối đa giá trị này; xa hơn = thiếu / thừa." },
+    { "name": "typePrefix", "type": "string", "default": "BTC-VachKC_", "description": "Tên type cần có = typePrefix + bề dày; chuỗi rỗng = không kiểm tên type." },
+    { "name": "outPath", "type": "string", "description": "File .json ghi đủ danh sách (summary + từng nhóm); bỏ trống = chỉ trả tóm tắt + mẫu." },
+    { "name": "listMax", "type": "number", "default": 15, "description": "Số dòng mẫu mỗi nhóm trong kết quả trả về." }
+  ],
+  "notes": [
+    "2026-12-01: đóng gói từ script python viết tay 2 lần khi dựng vách KCI 106 + 107 (107: 52/52 lệch <5 mm, đúng type, TẦNG 3→4 offset 0).",
+    "Toạ độ ảnh chụp tính từ Project Base Point, cùng hệ với x1..y2 của _wall.json: so thẳng, không cộng pbp.",
+    "Đọc được ảnh chụp cũ ghi có BOM (File.ReadAllText tự bỏ BOM). Từ 2026-12-01 walls/snapshot ghi JSON không BOM (CSV vẫn có BOM cho Excel); python đọc ảnh cũ thì dùng encoding='utf-8-sig'."
+  ]
+}

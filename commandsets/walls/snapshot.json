@@ -1,0 +1,14 @@
+{
+  "description": "Chụp ảnh vách (Wall) để so trước/sau QC (bước 4): mỗi vách một dòng, khoá UniqueId, gồm Mark, BTC-TenCauKien, type + bề dày, kết cấu, level + offset đáy/đỉnh, hai đầu đường tim x1/y1/x2/y2 (mm tính từ Project Base Point, cùng hệ với dữ liệu wall/1.x), dài, cong, lật, thể tích. Có outPath thì ghi JSON + CSV cùng tên và chỉ trả tóm tắt.",
+  "write": false,
+  "params": [
+    { "name": "label", "type": "string", "description": "Tên ảnh chụp, vd \"AI_truocQC\" hoặc \"sauQC\"." },
+    { "name": "levels", "type": "string[]", "description": "Chỉ lấy vách có level đáy là các level này (tên); bỏ trống = mọi vách." },
+    { "name": "structuralOnly", "type": "boolean", "default": false, "description": "true: bỏ vách không kết cấu (Structural = false)." },
+    { "name": "outPath", "type": "string", "description": "Đường dẫn file .json để ghi (ghi thêm .csv cùng tên); bỏ trống = trả toàn bộ dòng trong kết quả." }
+  ],
+  "notes": [
+    "2026-12-01: tạo sau khi dựng vách KCI tầng 2 (tờ 106) phải viết send_code tay; cùng khuôn với columns/snapshot.",
+    "Khác columns/snapshot: toạ độ tính từ Project Base Point (pbp ghi ở đầu file) để so thẳng với x1..y2 của _wall.json; đầu vách có thể đảo chiều khi so."
+  ]
+}
