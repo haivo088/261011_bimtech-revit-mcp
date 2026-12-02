@@ -74,7 +74,9 @@ public static class PreviewShapes
     {
         foreach (var beam in Items(parameters, "beams"))
             if (Number(beam, "x0") is { } x0 && Number(beam, "y0") is { } y0 && Number(beam, "x1") is { } x1 && Number(beam, "y1") is { } y1)
-                yield return new PreviewShape([new(x0, y0), new(x1, y1)], Closed: false);
+                yield return Number(beam, "r") is > 0 and var r && Number(beam, "cx") is { } cx && Number(beam, "cy") is { } cy
+                    ? ArcShape(new(x0, y0), new(x1, y1), new(cx, cy), r)
+                    : new PreviewShape([new(x0, y0), new(x1, y1)], Closed: false);
     }
 
     private static IEnumerable<PreviewShape> Walls(JsonElement parameters)
@@ -102,6 +104,23 @@ public static class PreviewShapes
     {
         var points = Items(parameters, name).Select(Numbers).Where(pair => pair.Length == 2).Select(pair => new PointMm(pair[0], pair[1])).ToList();
         return points.Count >= 3 ? new PreviewShape(points, Closed: true) : null;
+    }
+
+    // Arc counter-clockwise from start to end around center, one segment per CircleSegments-th of a turn (at least 2).
+    private static PreviewShape ArcShape(PointMm start, PointMm end, PointMm center, double radius)
+    {
+        var a0 = Math.Atan2(start.Y - center.Y, start.X - center.X);
+        var sweep = Math.Atan2(end.Y - center.Y, end.X - center.X) - a0;
+        if (sweep <= 0) sweep += 2 * Math.PI;
+        var segments = Math.Max(2, (int)Math.Ceiling(sweep / (2 * Math.PI) * CircleSegments));
+        var points = new List<PointMm> { start };
+        for (var i = 1; i < segments; i++)
+        {
+            var angle = a0 + sweep * i / segments;
+            points.Add(new PointMm(center.X + radius * Math.Cos(angle), center.Y + radius * Math.Sin(angle)));
+        }
+        points.Add(end);
+        return new PreviewShape(points, Closed: false);
     }
 
     private static PreviewShape Circle(PointMm center, double radius) =>

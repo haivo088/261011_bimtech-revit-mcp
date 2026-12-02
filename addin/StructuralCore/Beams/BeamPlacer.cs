@@ -12,6 +12,30 @@ internal static class BeamPlacer
 
     internal readonly record struct BeamLine(XYZ Start, XYZ End);
 
+    /// <summary>Trục dầm cong: tâm, bán kính (feet), góc đầu và góc quét ngược chiều kim đồng hồ (radian, 0..2π).</summary>
+    internal readonly record struct BeamArc(XYZ Center, double Radius, double StartAngle, double Sweep);
+
+    /// <summary>Cung qua 3 điểm: start → điểm giữa (ngược chiều kim đồng hồ quanh center, bán kính radius) → end.</summary>
+    public static Arc ArcThrough(XYZ start, XYZ end, XYZ center, double radius)
+    {
+        var a0 = Math.Atan2(start.Y - center.Y, start.X - center.X);
+        var sweep = Math.Atan2(end.Y - center.Y, end.X - center.X) - a0;
+        if (sweep <= 0) sweep += 2 * Math.PI;
+        var mid = a0 + sweep / 2;
+        return Arc.Create(start, end, new XYZ(center.X + radius * Math.Cos(mid), center.Y + radius * Math.Sin(mid), start.Z));
+    }
+
+    internal static BeamArc ToBeamArc(Arc arc)
+    {
+        var (start, end, center) = (arc.GetEndPoint(0), arc.GetEndPoint(1), arc.Center);
+        // Revit cung có thể theo chiều kim đồng hồ (Normal hướng xuống): đổi đầu để luôn quét ngược chiều.
+        if (arc.Normal.Z < 0) (start, end) = (end, start);
+        var a0 = Math.Atan2(start.Y - center.Y, start.X - center.X);
+        var sweep = Math.Atan2(end.Y - center.Y, end.X - center.X) - a0;
+        if (sweep <= 0) sweep += 2 * Math.PI;
+        return new BeamArc(new XYZ(center.X, center.Y, start.Z), arc.Radius, a0, sweep);
+    }
+
     /// <summary>Type dầm đúng b×h trong Family mẫu, trong Transaction do caller mở sẵn: dùng lại nếu có (kể cả Type vừa tạo
     /// ở mục trước), không thì duplicate Type gần nhất, tên "b×h", set b/h. Ném InvalidOperationException khi Family không
     /// có tham số b/h dạng Length sửa được.</summary>
@@ -37,10 +61,14 @@ internal static class BeamPlacer
 
     /// <summary>Đặt 1 dầm từ start tới end (Z đã gồm cao độ đỉnh dầm), trong Transaction do caller mở sẵn; ghi mark vào
     /// Mark nếu có. Revit ném lỗi khi không tạo được.</summary>
-    public static ElementId PlaceBeamInTransaction(Document doc, XYZ start, XYZ end, FamilySymbol symbol, Level level, string? mark)
+    public static ElementId PlaceBeamInTransaction(Document doc, XYZ start, XYZ end, FamilySymbol symbol, Level level, string? mark) =>
+        PlaceBeamInTransaction(doc, Line.CreateBound(start, end), symbol, level, mark);
+
+    /// <summary>Đặt 1 dầm theo trục curve (đoạn thẳng hoặc cung), trong Transaction do caller mở sẵn.</summary>
+    public static ElementId PlaceBeamInTransaction(Document doc, Curve axis, FamilySymbol symbol, Level level, string? mark)
     {
         if (!symbol.IsActive) symbol.Activate();
-        var instance = doc.Create.NewFamilyInstance(Line.CreateBound(start, end), symbol, level, StructuralType.Beam);
+        var instance = doc.Create.NewFamilyInstance(axis, symbol, level, StructuralType.Beam);
         if (mark is not null) instance.get_Parameter(BuiltInParameter.ALL_MODEL_MARK)?.Set(mark);
         return instance.Id;
     }
@@ -55,6 +83,33 @@ internal static class BeamPlacer
             .Select(fi => (Line)((LocationCurve)fi.Location).Curve)
             .Select(line => new BeamLine(line.GetEndPoint(0), line.GetEndPoint(1)))
             .ToList();
+
+    /// <summary>Trục mọi dầm cong đã có trong model, để chống đặt trùng.</summary>
+    internal static List<BeamArc> CollectExistingBeamArcs(Document doc) =>
+        new FilteredElementCollector(doc)
+            .OfCategory(BuiltInCategory.OST_StructuralFraming)
+            .OfClass(typeof(FamilyInstance))
+            .Cast<FamilyInstance>()
+            .Where(fi => fi.StructuralType == StructuralType.Beam && fi.Location is LocationCurve { Curve: Arc })
+            .Select(fi => ToBeamArc((Arc)((LocationCurve)fi.Location).Curve))
+            .ToList();
+
+    /// <summary>Dầm cong trùng khi cùng cao độ, cùng tâm và bán kính (lệch ≤ 10 mm) và hai cung chồng lên nhau quá 10 mm.</summary>
+    internal static bool AreDuplicate(BeamArc existing, BeamArc candidate)
+    {
+        var tol = UnitUtils.ConvertToInternalUnits(DuplicatePositionToleranceMm, UnitTypeId.Millimeters);
+        if (Math.Abs(existing.Center.Z - candidate.Center.Z) > tol || Math.Abs(existing.Radius - candidate.Radius) > tol)
+            return false;
+        if (Math.Sqrt(Math.Pow(existing.Center.X - candidate.Center.X, 2) + Math.Pow(existing.Center.Y - candidate.Center.Y, 2)) > tol)
+            return false;
+        // Góc của candidate đo từ đầu cung existing, trong [0, 2π).
+        double From(double angle) => ((angle - existing.StartAngle) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+        var s = From(candidate.StartAngle);
+        // Chồng lên nhau theo góc: phần giao của [0, existing.Sweep] với [s, s + candidate.Sweep] (xét cả vòng quay sau).
+        double Overlap(double start) => Math.Min(existing.Sweep, start + candidate.Sweep) - Math.Max(0, start);
+        var overlap = Math.Max(Overlap(s), Overlap(s - 2 * Math.PI));
+        return overlap * existing.Radius > tol;
+    }
 
     /// <summary>Trùng khi cùng cao độ, cùng phương (lệch ≤ 1°), cùng trục (lệch ≤ 10 mm) và chồng lên nhau dọc trục.</summary>
     internal static bool AreDuplicate(BeamLine existing, BeamLine candidate)

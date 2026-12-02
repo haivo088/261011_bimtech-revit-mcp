@@ -4,6 +4,7 @@ namespace Bimtech.RevitMcp.Data;
 // Revit types. Coordinates are millimeters from the grid origin (e.g. A-1), the same origin as grid/1.0.
 
 // One beam span: centreline X1,Y1 -> X2,Y2 (ends already moved to the centre of the column / wall / beam it sits on).
+// Curved beam: Cx, Cy, R set; the axis is the arc of that circle counter-clockwise from (X1,Y1) to (X2,Y2).
 // B and H null: the drawing gives no size. Flags: "no_label", "no_size", "width_mismatch", "multi_label", "inner_edge",
 // "small" (an opening, not a beam), "beside_beam" (a slab step, not a beam).
 public sealed record DataBeam(
@@ -21,9 +22,28 @@ public sealed record DataBeam(
     string GridStart,
     string GridEnd,
     string? SizeFrom,
-    IReadOnlyList<string> Flags)
+    IReadOnlyList<string> Flags,
+    double? Cx = null,
+    double? Cy = null,
+    double? R = null)
 {
     public bool HasSize => B is > 0 && H is > 0;
+
+    public bool IsArc => R is > 0 && Cx is not null && Cy is not null;
+
+    // Counter-clockwise sweep from the start to the end, radians in (0, 2pi).
+    public double Sweep
+    {
+        get
+        {
+            if (!IsArc) return 0;
+            var sweep = Math.Atan2(Y2 - Cy!.Value, X2 - Cx!.Value) - Math.Atan2(Y1 - Cy.Value, X1 - Cx.Value);
+            return sweep <= 0 ? sweep + 2 * Math.PI : sweep;
+        }
+    }
+
+    // Axis length in mm (arc length for a curved beam).
+    public double Length => IsArc ? R!.Value * Sweep : Math.Sqrt((X2 - X1) * (X2 - X1) + (Y2 - Y1) * (Y2 - Y1));
 
     // Strips the extraction found are not beams (openings, slab steps): never built.
     public bool IsNotBeam => Flags.Contains("small") || Flags.Contains("beside_beam");

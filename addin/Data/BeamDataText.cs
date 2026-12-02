@@ -16,6 +16,7 @@ internal static class BeamDataText
     public const string NewType = "Sẽ tạo Type mới trong Family: kiểm tra trước khi ghi.";
     public const string Flagged = "Dầm bị đánh dấu khi trích xuất ({0}): xem trên mặt bằng trước khi dựng.";
     public const string At = "Vị trí: {0}";
+    public const string Arcs = "Có {0} dầm cong (cung theo tâm, bán kính trong dữ liệu): kiểm tra hai đầu cung.";
     public const string TypeInFamily = "tạo Type {0} trong {1}";
     public const string NoType = "chưa có Type";
     public const string NoTypeProblem = "Chưa có Type dầm {0}: gán trong 'types' hoặc truyền templateFamilyId (load_default_family kind=beam).";

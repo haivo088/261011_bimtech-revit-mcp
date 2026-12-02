@@ -16,9 +16,10 @@ namespace Bimtech.RevitMcp.Commands.Structural;
 // the data's grid origin, which sits on the Project Base Point (checked, as for columns). Items are the same
 // create_walls items as propose_walls. Read-only: saves a plan, no Transaction.
 //   - Levels: baseLevelId / topLevelId, else the data's meta.level ("Level 2", top "next" = next level up).
-//   - Type per type name (e.g. V300): "types" entry (type ID or "new" for the company type BTC-VachKC_<b>) -> a Basic
-//     Wall type of exactly that thickness (Recognition.WallTypes) -> BTC-VachKC_<b> duplicated at commit from
-//     templateTypeId or the nearest concrete type -> Blocked.
+//   - Type per type name (e.g. V300): "types" entry (any Basic Wall type ID, or "new") -> the company type BTC-VachKC_<b>
+//     of exactly that thickness -> BTC-VachKC_<b> duplicated at commit from templateTypeId or the nearest type (company
+//     types first) -> Blocked. Other concrete types of the right thickness ("Foundation - 300mm Concrete"...) are never
+//     picked on their own: the company standard is BTC-VachKC_<b>; name them in "types" to use them.
 public sealed class ProposeWallsFromDataCommand(PlanService plans, ReviewWindowHost review, ModelChangeTracker changes) : IRevitCommand
 {
     public string Method => "propose_walls_from_data";
@@ -95,13 +96,13 @@ public sealed class ProposeWallsFromDataCommand(PlanService plans, ReviewWindowH
             var chosen = RequireWallType(document, ParseId(typeId, $"types.{type}"), $"types.{type}");
             return new WallTypeChoice(RevitJson.Id(chosen.Id), null, false, Format(WallDataText.TypeExact, chosen.Name), null);
         }
-        var companyOnly = typeId == StructuralJson.NewType;
-        if (!companyOnly && WallPlacer.SuggestType(thickness, pool, t => t) is ({ } exact, true))
+        // Company standard: only BTC-VachKC_<b> is reused automatically, else it is created (companyOnly at commit too).
+        if (WallTypes.FindExact(pool, WallPlacer.Describe, thickness, companyOnly: true) is { } exact)
             return new WallTypeChoice(RevitJson.Id(exact.Id), null, false, Format(WallDataText.TypeExact, exact.Name), null);
         var source = template ?? WallPlacer.NearestTemplateType(pool, thickness);
         return source is not null
-            ? new WallTypeChoice(null, RevitJson.Id(source.Id), companyOnly, Format(WallDataText.TypeNew, newName, source.Name), null)
-            : new WallTypeChoice(null, null, companyOnly, WallDataText.NoTemplate, Format(WallDataText.NoTemplateProblem, type));
+            ? new WallTypeChoice(null, RevitJson.Id(source.Id), true, Format(WallDataText.TypeNew, newName, source.Name), null)
+            : new WallTypeChoice(null, null, true, WallDataText.NoTemplate, Format(WallDataText.NoTemplateProblem, type));
     }
 
     private static WallType RequireWallType(Document document, ElementId id, string param) =>

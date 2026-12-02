@@ -105,6 +105,42 @@ public sealed class BeamDataTests
         Assert.All(shifted, i => Assert.Equal(BeamDataPlanner.UncheckedConfidence, i.Confidence));
     }
 
+    // ---- curved beams ----
+
+    [Fact]
+    public void A_curved_beam_keeps_its_circle_and_its_arc_length()
+    {
+        var data = BeamDataReader.Parse(MinimalArc());
+        var beam = Assert.Single(data.Beams);
+        Assert.True(beam.IsArc);
+        // Quarter circle r = 1000 from (1000,0) to (0,1000) counter-clockwise.
+        Assert.Equal(Math.PI / 2 * 1000, beam.Length, 6);
+
+        var item = Assert.Single(Plan(data));
+        var json = Assert.Single(item.Params.GetProperty("beams").EnumerateArray());
+        Assert.Equal((100.0, 200.0, 1000.0), (json.GetProperty("cx").GetDouble(), json.GetProperty("cy").GetDouble(), json.GetProperty("r").GetDouble()));
+        Assert.Contains(item.Reasons, r => r.Contains("dầm cong"));
+        // A straight beam writes no circle.
+        Assert.Equal(JsonValueKind.Null, Assert.Single(Plan(BeamDataReader.Parse(Minimal())).Single().Params.GetProperty("beams").EnumerateArray()).GetProperty("r").ValueKind);
+    }
+
+    [Theory]
+    [InlineData(",0,0,1000]", ",0,0,null]", "positive r")]
+    [InlineData(",0,0,1000]", ",0,0,900]", "not on the arc")]
+    public void A_curved_beam_off_its_circle_is_refused(string from, string to, string field)
+    {
+        var error = Assert.Throws<DataFileException>(() => BeamDataReader.Parse(MinimalArc().Replace(from, to)));
+        Assert.Contains(field, error.Message);
+    }
+
+    private static string MinimalArc() =>
+        """
+        {"meta":{"schema":"beam/1.0","unit":"mm","origin":"A-1","level":{"base":"Level 2"},"top_offset_mm":-50},
+         "beams":{"cols":["name","type","b","h","width","x1","y1","x2","y2","grid_start","grid_end","flags","cx","cy","r"],
+                  "rows":[["MF.B1","300x600",300,600,300,1000,0,0,1000,"","",[],0,0,1000]]},
+         "issues":[],"decisions":[]}
+        """;
+
     private static string Minimal() =>
         """
         {"meta":{"schema":"beam/1.0","unit":"mm","origin":"A-1","level":{"base":"Level 2","top":"next"},"top_offset_mm":0},

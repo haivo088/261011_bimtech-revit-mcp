@@ -61,11 +61,13 @@ public static class BeamDataPlanner
                 var flags = group.SelectMany(b => b.Flags).Distinct().Select(f => BeamDataText.FlagNames.GetValueOrDefault(f, f)).ToList();
                 if (flags.Count > 0) reasons.Add(Format(BeamDataText.Flagged, string.Join(", ", flags)));
                 reasons.Add(Format(BeamDataText.At, List(group.Select(b => b.GridStart))));
+                var arcs = group.Count(b => b.IsArc);
+                if (arcs > 0) reasons.Add(Format(BeamDataText.Arcs, arcs));
 
                 var confidence = originProblem is not null || look
                     ? UncheckedConfidence
                     : choice.CreatesType ? LookConfidence : CheckedConfidence;
-                var length = group.Sum(b => Math.Abs(b.X2 - b.X1) + Math.Abs(b.Y2 - b.Y1)) / 1000;
+                var length = group.Sum(b => b.Length) / 1000;
                 items.Add(new PlanItem
                 {
                     ItemId = "B-" + byType.Key + (look ? "-xem" : ""),
@@ -83,12 +85,16 @@ public static class BeamDataPlanner
                         sizeHMm = hMm,
                         mark = (string?)null,
                         // Beam axes in model coordinates (mm), centre to centre of the supports; each keeps its name as Mark.
+                        // A curved beam adds its circle (cx, cy, r): counter-clockwise from (x0,y0) to (x1,y1).
                         beams = group.Select(b => new
                         {
                             x0 = Math.Round(baseXmm + b.X1, 2),
                             y0 = Math.Round(baseYmm + b.Y1, 2),
                             x1 = Math.Round(baseXmm + b.X2, 2),
                             y1 = Math.Round(baseYmm + b.Y2, 2),
+                            cx = b.IsArc ? Math.Round(baseXmm + b.Cx!.Value, 2) : (double?)null,
+                            cy = b.IsArc ? Math.Round(baseYmm + b.Cy!.Value, 2) : (double?)null,
+                            r = b.IsArc ? b.R : null,
                             mark = b.Name,
                         }).ToList(),
                     }),

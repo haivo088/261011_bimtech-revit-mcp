@@ -1,0 +1,17 @@
+{
+  "description": "So hai ảnh chụp dầm (beams/snapshot) theo UniqueId, bước 4: giữ nguyên / xoá / thêm / sửa hình (kéo dài, rút ngắn, trượt, dời, đổi thẳng-cong) / đổi type / đổi Mark / đổi cao độ / đổi nối đầu / đổi căn chỉnh; % giữ nguyên = dầm không đổi gì / dầm trước QC. Có outPath thì ghi diff JSON. Chỉ đọc file, không đụng model.",
+  "write": false,
+  "params": [
+    { "name": "beforePath", "type": "string", "description": "Ảnh chụp trước QC (.json), vd ..._beam_snapshot_AI_truocQC.json." },
+    { "name": "afterPath", "type": "string", "description": "Ảnh chụp sau QC (.json)." },
+    { "name": "outPath", "type": "string", "description": "File diff .json để ghi (summary, deleted, added, changed theo nhóm); bỏ trống = chỉ trả tóm tắt." },
+    { "name": "tolMm", "type": "number", "default": 5, "description": "Đầu dầm dời quá giá trị này (mm) thì tính là sửa hình." },
+    { "name": "levelTolMm", "type": "number", "default": 1, "description": "Offset/cao độ đầu dầm đổi quá giá trị này (mm) thì tính là đổi cao độ." },
+    { "name": "listMax", "type": "number", "default": 15, "description": "Số dòng mẫu mỗi nhóm trong kết quả trả về (file diff luôn đủ)." }
+  ],
+  "notes": [
+    "2026-12-01: đóng gói từ tools_dam/compare_qc.py (KCI dầm tầng lửng: 422/483 giữ, 87%).",
+    "Toạ độ mỗi file được cộng pbp của file đó (ảnh cũ không có pbp = gốc nội bộ), nên so được ảnh cũ với ảnh mới.",
+    "Sửa hình: đầu dầm ghép theo cặp gần nhất (dầm có thể bị đảo chiều); along > 0 = đầu đó kéo ra ngoài, perp = dời ngang trục. kind: extend / shorten / slide (một đầu ra, một đầu vào) / move (dời ngang hoặc xoay) / curve."
+  ]
+}

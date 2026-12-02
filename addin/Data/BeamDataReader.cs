@@ -4,9 +4,13 @@ namespace Bimtech.RevitMcp.Data;
 
 // Reads and validates a beam/1.0 file. Refuses another schema major version, a unit other than mm, missing columns,
 // a non-positive size and zero-length beams, instead of guessing. b / h may be null (no size in the drawing).
+// Optional cx, cy, r (all three, or none): a curved beam, counter-clockwise from (x1,y1) to (x2,y2); both ends must lie
+// on that circle (within ArcEndToleranceMm).
 public static class BeamDataReader
 {
     public const string SchemaPrefix = "beam/1.";
+
+    public const double ArcEndToleranceMm = 5;
 
     private static readonly string[] RequiredColumns = ["name", "type", "b", "h", "width", "x1", "y1", "x2", "y2", "grid_start", "grid_end"];
 
@@ -77,9 +81,18 @@ public static class BeamDataReader
                 throw new DataFileException($"{where}: b and h must be positive (or null when the drawing gives no size).");
             if (Math.Abs(x2 - x1) + Math.Abs(y2 - y1) < 1)
                 throw new DataFileException($"{where}: the beam has no length.");
+            var (cx, cy, r) = (Maybe("cx"), Maybe("cy"), Maybe("r"));
+            if (cx is not null || cy is not null || r is not null)
+            {
+                if (cx is null || cy is null || r is not > 0)
+                    throw new DataFileException($"{where}: a curved beam needs cx, cy and a positive r.");
+                foreach (var (x, y) in new[] { (x1, y1), (x2, y2) })
+                    if (Math.Abs(Math.Sqrt((x - cx.Value) * (x - cx.Value) + (y - cy.Value) * (y - cy.Value)) - r.Value) > ArcEndToleranceMm)
+                        throw new DataFileException($"{where}: the end ({x}, {y}) is not on the arc (cx, cy, r).");
+            }
             list.Add(new DataBeam(Text("name"), Text("type") ?? "?", b, h, Number("width"), x1, y1, x2, y2,
                 Text("support_start") ?? "free", Text("support_end") ?? "free", Text("grid_start") ?? "", Text("grid_end") ?? "",
-                Text("size_from"), flags));
+                Text("size_from"), flags, cx, cy, r));
         }
         if (list.Count == 0)
             throw new DataFileException("beams.rows is empty.");

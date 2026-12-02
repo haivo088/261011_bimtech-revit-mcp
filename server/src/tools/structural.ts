@@ -215,8 +215,9 @@ export const proposeWallsFromData = defineTool({
     + " extraction bridged (wall/1.1 openings: lift and stair doors, not hatched in the drawing) are one wall here and the"
     + " door opening is cut at commit, from the wall base up to its head height. Levels: baseLevelId"
     + " / topLevelId, else the file's meta.level (top \"next\" = next level up). Type per type name: 'types' entry (ID or"
-    + " \"new\" for BTC-VachKC_<b>), else a Basic Wall type of exactly that thickness, else BTC-VachKC_<b> duplicated from"
-    + " templateTypeId or the nearest concrete type, else Blocked. Parts of a centreline already covered by a wall are"
+    + " \"new\"), else the company type BTC-VachKC_<b> of exactly that thickness, else BTC-VachKC_<b> duplicated from"
+    + " templateTypeId or the nearest type (company types first), else Blocked. Other types of the right thickness"
+    + " (e.g. \"Foundation - 300mm Concrete\") are used only when named in 'types'. Parts of a centreline already covered by a wall are"
     + " skipped at commit. Tell the user the file's dataIssues. Opens the review window in Revit and returns a planId at"
     + " once; then wait_for_plan or get_plan_status and commit_plan.",
   inputSchema: {
@@ -226,7 +227,7 @@ export const proposeWallsFromData = defineTool({
     topLevelId: elementId.optional().describe("Top level; default: the file's meta.level.top (\"next\" = next level up)."),
     types: typeMapOrNew("V300", "the company type BTC-VachKC_<b>"),
     templateTypeId: elementId.optional()
-      .describe("Basic Wall type to duplicate for thicknesses with no matching type; default: the nearest concrete type."),
+      .describe("Basic Wall type to duplicate for thicknesses with no BTC-VachKC_<b> type; default: the nearest type, company types first."),
   },
   annotations: propose,
   timeoutMs: 120000,
@@ -245,7 +246,8 @@ export const proposeBeamsFromData = defineTool({
     + " model's origin grids and flags every group if not. One review item per b x h type (B-350x600...); beams flagged"
     + " by the extraction (drawn width differs from the name, several names near) go to their own item (-xem) for the"
     + " reviewer. Not built: beams the drawing gives no size for (returned in unsized: ask the user) and strips that are"
-    + " not beams (openings, slab steps). Level: levelId, else the file's meta.level.base by name; beam top at the level"
+    + " not beams (openings, slab steps). Curved beams: rows with cx, cy, r (e.g. <name>_beam_arc_top050.json) are built"
+    + " on the arc of that circle counter-clockwise from (x1,y1) to (x2,y2). Level: levelId, else the file's meta.level.base by name; beam top at the level"
     + " plus meta.top_offset_mm. Type per type name: 'types' entry, else a framing type with exactly that b/h, else a"
     + " b x h type created in templateFamilyId or the company beam family BTC-DamCN_BeTong, else Blocked. Beams on the"
     + " axis of a beam already modeled are skipped at commit. Tell the user unsized and the file's dataIssues. Opens the"

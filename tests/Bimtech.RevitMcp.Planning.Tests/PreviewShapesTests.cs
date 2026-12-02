@@ -73,6 +73,22 @@ public sealed class PreviewShapesTests
     }
 
     [Fact]
+    public void A_curved_beam_draws_its_arc_counter_clockwise()
+    {
+        var arc = Assert.Single(PreviewShapes.From("create_beams", Params(new
+        {
+            beams = new[] { new { x0 = 1000.0, y0 = 0.0, x1 = 0.0, y1 = 1000.0, cx = 0.0, cy = 0.0, r = 1000.0 } },
+        })));
+
+        Assert.False(arc.Closed);
+        Assert.True(arc.Points.Count > 2);
+        Assert.Equal(new PointMm(1000, 0), arc.Points[0]);
+        Assert.Equal(new PointMm(0, 1000), arc.Points[^1]);
+        Assert.All(arc.Points, p => Assert.Equal(1000, Math.Sqrt(p.X * p.X + p.Y * p.Y), 6));
+        Assert.All(arc.Points, p => Assert.True(p.X >= -1e-6 && p.Y >= -1e-6));
+    }
+
+    [Fact]
     public void A_floor_draws_its_closed_outline()
     {
         var floor = Assert.Single(PreviewShapes.From("create_floor", Params(new
