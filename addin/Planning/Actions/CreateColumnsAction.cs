@@ -7,13 +7,17 @@ namespace Bimtech.RevitMcp.Planning.Actions;
 
 // Writes the items of propose_columns: one column group between two levels.
 //   { "baseLevelId": "..", "topLevelId": "..", "typeId": "..." | null, "templateFamilyId": "..." | null,
-//     "sizeAMm": 300, "sizeBMm": 500, "mark": "C1" | null,
-//     "columns": [{ "x": .., "y": .., "angleDeg": 0, "lengthMm": 500, "widthMm": 300 }] }   (mm)
-// Without typeId the b×h type is reused or created in templateFamilyId. Columns already in the model at that spot
-// (any family, overlapping heights) are skipped. The mark goes to the Mark parameter.
+//     "sizeAMm": 300, "sizeBMm": 500, "mark": "C1" | null, "shape": "rect" | "round" | null, "diameterMm": 1300 | null,
+//     "columns": [{ "x": .., "y": .., "angleDeg": 0, "lengthMm": 500, "widthMm": 300, "name": "C2" | null }] }   (mm)
+// Without typeId the b×h type (a round one: D<d>, b = diameter) is reused or created in templateFamilyId. Columns
+// already in the model at that spot (any family, overlapping heights) are skipped. The mark goes to the Mark parameter;
+// a column's name goes to the project parameter BTC-TenCauKien (never Mark: Mark must be unique).
 public sealed class CreateColumnsAction : IPlanAction
 {
     public string Action => "create_columns";
+
+    // Project parameter holding the member name (company rule, PL3).
+    public const string MemberNameParam = "BTC-TenCauKien";
 
     private const int MaxIdsReturned = 500;
 
@@ -33,6 +37,8 @@ public sealed class CreateColumnsAction : IPlanAction
             var existing = new ColumnPlacer.DuplicateChecker(document, baseLevel, topLevel);
             var ids = new List<ElementId>();
             var skipped = 0;
+            var named = 0;
+            var nameNotWritten = 0;
             foreach (var column in columns.EnumerateArray())
             {
                 var raw = new RawColumn
@@ -50,15 +56,29 @@ public sealed class CreateColumnsAction : IPlanAction
                 }
                 var id = ColumnPlacer.PlaceColumnInTransaction(document, raw, symbol, baseLevel, topLevel);
                 if (mark is not null) document.GetElement(id)?.get_Parameter(BuiltInParameter.ALL_MODEL_MARK)?.Set(mark);
+                if (ActionParams.OptionalText(column, "name") is { } name)
+                {
+                    if (document.GetElement(id)?.LookupParameter(MemberNameParam) is { StorageType: StorageType.String, IsReadOnly: false } p
+                        && p.Set(name))
+                        named++;
+                    else
+                        nameNotWritten++;
+                }
                 ids.Add(id);
             }
 
+            var warnings = new List<string>();
+            if (nameNotWritten > 0)
+                warnings.Add($"{nameNotWritten} column name(s) not written: the model has no text parameter {MemberNameParam} on "
+                    + "Structural Columns (add it as a project parameter, then write the names again).");
             return new
             {
                 created = ids.Count,
                 skippedExisting = skipped,
                 type = new { id = RevitJson.Id(symbol.Id), name = symbol.Name, family = symbol.FamilyName, created = typeCreated },
                 mark,
+                named,
+                warnings,
                 columnIds = ids.Take(MaxIdsReturned).Select(RevitJson.Id).ToList(),
             };
         }
@@ -76,6 +96,9 @@ public sealed class CreateColumnsAction : IPlanAction
                 : throw new PlanActionException("The column type no longer exists.");
         var family = document.GetElement(ActionParams.Id(parameters, "templateFamilyId")) as Family
             ?? throw new PlanActionException("The column family no longer exists.");
+        if (ActionParams.OptionalText(parameters, "shape") == "round")
+            return ColumnPlacer.ResolveOrCreateRoundColumnType(document,
+                ActionParams.OptionalNumber(parameters, "diameterMm") ?? ActionParams.Number(parameters, "sizeAMm"), family);
         return ColumnPlacer.ResolveOrCreateColumnType(document,
             ActionParams.Number(parameters, "sizeAMm"), ActionParams.Number(parameters, "sizeBMm"), family);
     }

@@ -9,6 +9,8 @@
 | `server/` | Định nghĩa công cụ MCP và chuyển lệnh đến Revit | Tiến trình Node.js |
 | `addin/` | Nhận lệnh và gọi Revit API | Bên trong tiến trình Revit |
 | `config/` | Ví dụ cấu hình ứng dụng AI | Claude đọc sau khi áp dụng cấu hình |
+| `installer/` | Script Inno Setup và script gộp cấu hình Claude cho Setup.exe | `scripts/package.ps1` biên dịch; chạy trên máy người dùng khi cài/gỡ |
+| `scripts/` | `install.ps1` cài cho người phát triển, `package.ps1` đóng gói Setup.exe | Máy người phát triển |
 | `docs/` | Tài liệu học cấu trúc và luồng gọi lệnh | Người phát triển đọc |
 
 Mỗi công cụ có một file định nghĩa ở `server/src/tools/` và một class command ở `addin/Commands/`. Hai phía nối với nhau bằng tên method. Chưa cần một hệ thống nạp command DLL động để hiểu kết nối cơ bản.
@@ -50,6 +52,7 @@ Mỗi công cụ có một file định nghĩa ở `server/src/tools/` và một
 | `Commands/RevitJson.cs` | Chuyển đối tượng Revit sang giá trị JSON | Khi cần chuyển đổi dùng chung |
 | `Commands/Common/` | Phân trang, bộ lọc phần tử, đơn vị, parameter, category dùng chung | Khi nhiều command cần cùng một tiện ích |
 | `Commands/Diagnostics/`, `Documents/`, `Elements/`, `Parameters/`, `Plans/`, `Structural/` | Mỗi command một file, nhóm theo chủ đề | Khi thêm hoặc sửa command |
+| `Data/` | Đọc dữ liệu sạch từ bên ngoài Revit (chuẩn `grid/1.0`…) và lập mục duyệt; không dùng Revit API, có kiểm thử. Chữ tiếng Việt chỉ trong `*Text.cs` | Khi thêm loại dữ liệu (cột, dầm) |
 | `Planning/` | Kế hoạch đề xuất: dữ liệu, trạng thái, lưu JSON, chọn thư mục lưu (xem [04](04-architecture.md)) | Khi đổi cách quản lý kế hoạch |
 | `Ui/` | Cửa sổ duyệt kế hoạch: `ReviewWindow.xaml` (giao diện), `ReviewViewModel` (trạng thái và nút, không dùng Revit), `ReviewWindowHost` (mở cửa sổ, nghe `PlanService.Changed`), `FocusHandler` (ExternalEvent chọn và zoom phần tử) | Khi đổi giao diện duyệt |
 

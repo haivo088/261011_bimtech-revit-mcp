@@ -47,9 +47,16 @@ public sealed class PlanItem
     // What the executor will do, e.g. "set_parameter". Each action has its own params shape.
     public string Action { get; set; } = "";
     public JsonElement Params { get; set; }
-    // 0..1, or null until confidence rules exist. Every item is reviewed for now.
+    // 0..1, or null when the command has no confidence rule. From PlanConfidence.AutoApproveFrom up, the item
+    // starts approved (Tier Auto); the person still approves the plan and may undo the item's approval.
     public double? Confidence { get; set; }
     public PlanTier Tier { get; set; } = PlanTier.Review;
+    // For Auto items, the status decided for the person: Approved (sure enough) or Rejected (as they decided before).
+    // Null in older files, read as Approved. Once the person changes it, Status differs from it.
+    public PlanItemStatus? AutoStatus { get; set; }
+
+    // Still as decided for the person: an Auto item whose status they did not change.
+    public bool IsDecidedForPerson => Tier == PlanTier.Auto && Status == (AutoStatus ?? PlanItemStatus.Approved);
     // Plain-language reasons the reviewer and Claude can read, e.g. why an item is blocked.
     public List<string> Reasons { get; set; } = [];
     // Where the item came from, e.g. a CAD layer or a selected element.
@@ -69,6 +76,8 @@ public sealed class PlanApproval
     public DateTimeOffset ApprovedAt { get; set; }
     public List<string> ApprovedItemIds { get; set; } = [];
     public string ItemsHash { get; set; } = "";
+    // Approved by the person's auto-commit setting (every item sure) rather than in the review window.
+    public bool Automatic { get; set; }
 
     // SHA-256 over each item's ID, action, params and overrides, in the order given.
     public static string HashItems(IEnumerable<PlanItem> items)
@@ -110,9 +119,31 @@ public enum PlanStatus { InReview, Approved, Committed, Stale, Cancelled }
 [JsonConverter(typeof(JsonStringEnumConverter<PlanItemStatus>))]
 public enum PlanItemStatus { Pending, Approved, Rejected, Applied, Failed }
 
-// Auto: may be written without per-item review. Review: needs a person. Blocked: never written.
+// Auto: decided for the person, who may still change it: sure enough to start approved, or starting rejected because
+// they rejected the same thing before (e.g. on the storey below). Still written only after the person approves the plan.
+// Review: needs a person's decision. Blocked: never written.
 [JsonConverter(typeof(JsonStringEnumConverter<PlanTier>))]
 public enum PlanTier { Auto, Review, Blocked }
+
+public static class PlanConfidence
+{
+    // Items at least this sure start approved: the Evidence scale starts here (no evidence either way), so an item is
+    // approved unless something speaks against it. Recognition::Evidence.AutoFromPercent is the same threshold.
+    public const double AutoApproveFrom = 0.5;
+
+    // Turns sure Review items into pre-approved Auto items. Blocked items stay blocked whatever their confidence.
+    public static void Apply(IEnumerable<PlanItem> items)
+    {
+        foreach (var item in items)
+        {
+            if (item.Tier != PlanTier.Review || item.Status != PlanItemStatus.Pending) continue;
+            if (item.Confidence is not { } confidence || confidence < AutoApproveFrom) continue;
+            item.Tier = PlanTier.Auto;
+            item.Status = PlanItemStatus.Approved;
+            item.AutoStatus = PlanItemStatus.Approved;
+        }
+    }
+}
 
 [JsonConverter(typeof(JsonStringEnumConverter<PlanQuestionStatus>))]
 public enum PlanQuestionStatus { Open, Answered }

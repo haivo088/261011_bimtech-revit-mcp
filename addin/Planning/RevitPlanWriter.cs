@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Autodesk.Revit.DB;
+using Bimtech.RevitMcp.Commands.Common;
 using Bimtech.RevitMcp.Planning.Actions;
 
 namespace Bimtech.RevitMcp.Planning;
@@ -8,7 +9,8 @@ namespace Bimtech.RevitMcp.Planning;
 //   - one TransactionGroup, so the person undoes the whole commit with one Ctrl+Z;
 //   - one Transaction per item, so a failing item is rolled back alone and the rest are kept;
 //   - Revit failures never open a dialog (nobody is at the keyboard): warnings are recorded and
-//     dismissed, errors roll back that item and become its error message.
+//     dismissed, errors roll back that item and become its error message; "Can't keep elements joined" only unjoins
+//     the elements it names (JoinFailures) and the item is kept.
 public sealed class RevitPlanWriter(Document document, PlanActions actions, string undoName) : IPlanItemWriter
 {
     public IReadOnlyList<PlanItemOutcome> Apply(IReadOnlyList<PlanItem> items)
@@ -72,24 +74,35 @@ public sealed class RevitPlanWriter(Document document, PlanActions actions, stri
         {
             value = result,
             warnings = failures.Warnings,
+            unjoined = failures.Unjoined,
         }));
     }
 
     private static PlanItemOutcome Failed(PlanItem item, string error) =>
         new(item.ItemId, false, JsonSerializer.SerializeToElement(new { error }));
 
-    // Records failures instead of showing them: warnings are deleted, errors roll the transaction back.
+    // Records failures instead of showing them: warnings are deleted, errors roll the transaction back, except
+    // "Can't keep elements joined", which unjoins just the failing elements.
     private sealed class FailureCollector : IFailuresPreprocessor
     {
         public List<string> Warnings { get; } = [];
         public List<string> Errors { get; } = [];
+        public List<long> Unjoined { get; } = [];
 
         public FailureProcessingResult PreprocessFailures(FailuresAccessor accessor)
         {
             var hasError = false;
+            var resolved = false;
             foreach (var failure in accessor.GetFailureMessages())
             {
-                if (failure.GetSeverity() == FailureSeverity.Warning)
+                if (JoinFailures.TryUnjoin(accessor, failure, Unjoined))
+                {
+                    resolved = true;
+                    var note = JoinFailures.Describe(Unjoined);
+                    Warnings.RemoveAll(w => w.StartsWith("Can't keep elements joined:", StringComparison.Ordinal));
+                    Warnings.Add(note);
+                }
+                else if (failure.GetSeverity() == FailureSeverity.Warning)
                 {
                     Warnings.Add(failure.GetDescriptionText());
                     accessor.DeleteWarning(failure);
@@ -100,7 +113,8 @@ public sealed class RevitPlanWriter(Document document, PlanActions actions, stri
                     hasError = true;
                 }
             }
-            return hasError ? FailureProcessingResult.ProceedWithRollBack : FailureProcessingResult.Continue;
+            if (hasError) return FailureProcessingResult.ProceedWithRollBack;
+            return resolved ? FailureProcessingResult.ProceedWithCommit : FailureProcessingResult.Continue;
         }
     }
 }

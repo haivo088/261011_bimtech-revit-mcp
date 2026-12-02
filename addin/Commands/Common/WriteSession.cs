@@ -50,7 +50,7 @@ public sealed class WriteSession : IDisposable
     }
 
     // Warnings Revit raised and the guard dismissed, for the command's result.
-    public object WarningReport => new { count = Guard.WarningCount, messages = Guard.Warnings };
+    public object WarningReport => new { count = Guard.WarningCount, messages = Guard.Warnings, unjoined = Guard.Unjoined };
 
     public void Dispose()
     {

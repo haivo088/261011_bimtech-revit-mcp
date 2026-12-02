@@ -11,9 +11,12 @@ internal static class PileFoundationPlacer
 
     /// <summary>Ngưỡng mở rộng bounding box (X/Y) khi chống đặt trùng.</summary>
     private const double DuplicateExpandMm = 5.0;
+    private const double CapSizeToleranceMm = 300;
 
     /// <summary>Tên tham số family cọc quyết định chiều cao cọc ăn vào đài — set trực tiếp vào biến này thay vì cộng dồn vào cao độ đặt cọc.</summary>
-    private const string PileEmbedmentParam = "Minimum Embedment";
+    public const string PileEmbedmentParam = "Minimum Embedment";
+    /// <summary>Type parameter of BTC-CocTron_BeTong: pile length below the insertion point (the cap bottom).</summary>
+    public const string PileDepthParam = "Depth";
 
     /// <summary>Ngưỡng coi 2 circle là cùng 1 tim cọc (CAD hay vẽ lồng 2 vòng tròn cho 1 cọc).</summary>
     private const double ConcentricTolMm = 20.0;
@@ -418,6 +421,31 @@ internal static class PileFoundationPlacer
         return (created, true);
     }
 
+    /// <summary>Pile type <paramref name="name"/> in the family of <paramref name="template"/>: reused when present, else
+    /// duplicated from the template with Diameter, Depth (length below the insertion point) and Minimum Embedment set,
+    /// in a Transaction opened by the caller. Throws InvalidOperationException when the family lacks one of them.</summary>
+    public static (FamilySymbol Symbol, bool Created) ResolveOrCreateNamedPileType(
+        Document doc, string name, double diameterMm, double depthMm, double embedmentMm, FamilySymbol template)
+    {
+        var inFamily = template.Family.GetFamilySymbolIds().Select(doc.GetElement).OfType<FamilySymbol>();
+        if (inFamily.FirstOrDefault(symbol => string.Equals(symbol.Name, name, StringComparison.OrdinalIgnoreCase)) is { } existing)
+            return (existing, false);
+        if (template.Duplicate(name) is not FamilySymbol created)
+            throw new InvalidOperationException("Duplicate did not return a FamilySymbol.");
+        SetTypeLength(created, PileTypeMatcher.PileDiameterParam, diameterMm);
+        SetTypeLength(created, PileDepthParam, depthMm);
+        SetTypeLength(created, PileEmbedmentParam, embedmentMm);
+        return (created, true);
+    }
+
+    private static void SetTypeLength(FamilySymbol symbol, string param, double mm)
+    {
+        var parameter = symbol.LookupParameter(param);
+        if (parameter is null || parameter.StorageType != StorageType.Double || parameter.IsReadOnly)
+            throw new InvalidOperationException($"Family \"{symbol.Family.Name}\" has no writable Length parameter \"{param}\".");
+        parameter.Set(UnitUtils.ConvertToInternalUnits(mm, UnitTypeId.Millimeters));
+    }
+
     private static IEnumerable<Element> ExistingInstancesOf(Document doc, string familyName) =>
         new FilteredElementCollector(doc)
             .OfClass(typeof(FamilyInstance))
@@ -458,6 +486,24 @@ internal static class PileFoundationPlacer
         }
 
         return boxes;
+    }
+
+    /// <summary>Đài đã có trùng đài sắp dựng: box chứa tâm VÀ hai cạnh gần bằng (lệch không quá 300 mm hay 20%). Một hình
+    /// nhỏ ở cùng tâm (cột, cổ móng vẽ trên đài) không chặn đài thật, và đài thật không chặn nó. sizeA/sizeB: cạnh box
+    /// trục X/Y của đài sắp dựng (feet, thứ tự tuỳ ý).</summary>
+    internal static ElementId? FindDuplicateCap(XYZ center, double sizeAFeet, double sizeBFeet, List<(PlanBox Box, ElementId Id)> boxes)
+    {
+        var expand = UnitUtils.ConvertToInternalUnits(DuplicateExpandMm, UnitTypeId.Millimeters);
+        var tolerance = UnitUtils.ConvertToInternalUnits(CapSizeToleranceMm, UnitTypeId.Millimeters);
+        bool Close(double a, double b) => Math.Abs(a - b) <= Math.Max(tolerance, 0.2 * Math.Max(a, b));
+        var (small, large) = (Math.Min(sizeAFeet, sizeBFeet), Math.Max(sizeAFeet, sizeBFeet));
+        foreach (var (box, id) in boxes)
+        {
+            if (!box.Contains(center)) continue;
+            var (dx, dy) = (box.MaxX - box.MinX - 2 * expand, box.MaxY - box.MinY - 2 * expand);
+            if (Close(Math.Min(dx, dy), small) && Close(Math.Max(dx, dy), large)) return id;
+        }
+        return null;
     }
 
     /// <summary>Tìm ElementId của box đã có chứa điểm cho trước — null nếu không trùng box nào.</summary>

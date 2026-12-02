@@ -83,13 +83,94 @@ Kết quả này quyết định mốc cao độ cho bản nâng cấp U2 (nhậ
 - Bản vẽ có layer trục tên lạ: nếu tự nhận sai thì gọi lại với `gridLayer`. Ghi lại style được chọn và điểm (`styleScores`) để bổ sung quy tắc.
 - Bản vẽ có trục xiên: kết quả có cảnh báo "đường dài xiên".
 
+### 3b. Trục từ dữ liệu: `propose_grids_from_data`
+
+> Dùng propose_grids_from_data với dataPath là `D:\001. BIMTECH PROJECT\261107_InnoCad-mcp\3_output\MB_KC_Tang2_grid.json`.
+
+Thử trên model **chưa có trục và không có CAD**.
+
+- Kế hoạch có 17 mục trục (12 đứng, 5 ngang, gồm `A'`) và `X1`; mọi mục tự duyệt (90%), không mục nào Blocked.
+- **Đầu có bubble:** trục số có bubble ở **dưới**, trục chữ (kể cả `A'`) ở **trái**, đúng như bản vẽ. Revit vẽ bubble ở điểm cuối của đường (`GridDataLayout.RevitHeadAtEnd`, đã xác nhận).
+- Sau commit: giao A-1 trùng Project Base Point; nhịp đo bằng Dimension đúng `6700, 6400, … 9500, 5800, 6200 …` và `1800, 6400, 7200, 6400`; trục đã ghim.
+- Kết quả commit có `commented: false`: Grid không có tham số Comments. Handle CAD (`BAB/2A6` cho trục 1) nằm trong file kế hoạch.
+- Gọi lại → mọi mục Blocked vì trùng tên.
+- File sai (đổi `unit` thành `inch`, hoặc đuôi `.dwg`) → lỗi `dataPath` rõ ràng, không mở cửa sổ.
+
+### 3c. Cột từ dữ liệu: `propose_columns_from_data`
+
+> Dùng propose_columns_from_data với dataPath là `D:\001. BIMTECH PROJECT\261107_InnoCad-mcp\3_output\MB_KC_Tang2_column.json`.
+
+Thử **sau 3b** (đã có 17 trục, A-1 trùng Project Base Point), model chưa có cột.
+
+- Kế hoạch có 4 mục: `K-C1000x1000` (18), `K-C350x1300` (4), `K-C350x1400` (28), `K-C500x1700` (1), từ Level 2 lên Level 3. Không có cảnh báo lưới lệch gốc.
+- Model chưa có Type đúng b×h thì mục ghi "Type … trong BTC-CotCN_BeTong" và còn 45%, phải xem. Chưa nạp family thì mục bị chặn: chạy `load_default_family kind=column` trước.
+- Sau commit, chọn vài cột so với CSV `_column.csv`: cột A-2 tâm (6750, 175) tính từ A-1, cạnh dài 1400 theo X; cột 350×1400 xoay 270° có cạnh dài theo Y. Mép cột trùng trục đúng như ghi chú "mép trùng trục A".
+- Gọi lại thì mọi cột được báo đã có (`skippedExisting = 51`), không tạo kế hoạch.
+- Dời Project Base Point hoặc xoá trục A rồi propose: mọi mục còn 40% với lý do "Lưới trục trong model không khớp gốc dữ liệu".
+
+#### 3c2. Cột tròn (`column/1.1`)
+
+> Dùng propose_columns_from_data với dataPath là `D:\001. BIMTECH PROJECT\261126 - KCI\02. WORKING\DATA\KCI-S-02-104_column.json`.
+
+Trên `phanngam.rvt` (trục X1–X21, Y1–Y26, Z1–Z7; gốc Y4/X1 trùng Project Base Point), chưa có cột.
+
+- Chưa nạp family cột tròn: 4 mục D1000/D1200/D1300/D1400 bị chặn, lý do "Chưa có Type cột tròn D…". Chạy `load_default_family kind=round_column` rồi propose lại.
+- Kế hoạch có 7 mục: `K-D1000` (24), `K-D1200` (19), `K-D1300` (17), `K-D1400` (10), `K-C250x400` (1), `K-C250x600` (2), `K-C300x300` (3) = 76 cột, khớp bảng thống kê cột Layout1. Mục tròn ghi "Cột tròn D…" và danh sách tên cấu kiện.
+- Sau commit: Type `D1000`, `D1200`, `D1300`, `D1400` mới trong `BTC-CotTron_BeTong` (b = đường kính); cột C2 ở X3/Y3 tâm lệch (+650, +150) so với giao trục; `BTC-TenCauKien` = C2 (nếu model có tham số này, không thì có `warnings`); Mark để trống; `doc.GetWarnings()` không tăng.
+
+### 3d. Vách từ dữ liệu: `propose_walls_from_data`
+
+> Dùng propose_walls_from_data với dataPath là `D:\001. BIMTECH PROJECT\261107_InnoCad-mcp\3_output\MB_KC_Tang2_wall.json`.
+
+Thử sau 3b và 3c, khi model đã có trục và cột.
+
+- Kế hoạch có 5 mục: `W-V220` (2), `W-V260` (1), `W-V300` (21), `W-V300-xem` (mảnh 300×300), `W-V331-xem` (hình 331×750). Level 2 → Level 3. Không có cảnh báo lưới lệch gốc.
+- Sau commit: hai lõi quanh trục 6–7 kín đúng hình hatch trên bản vẽ; các góc L và chữ T nối liền, không chồng hay hở. Đo một vách: tim tại x = 35550 (mép trùng trục 6).
+- Gọi lại → phần đã có vách được bỏ qua lúc ghi (`skippedExisting`).
+- **Cửa (wall/1.1)**: xoá vách cũ trước khi thử. Vách x = 38050 là một vách liền −1200 → 8800 với 4 lỗ cửa 1100 × 2400 (4 ô cửa thang máy); tổng 9 cửa (`openings.cut = 9`). Mặt đứng: lỗ từ sàn Level 2 lên 2400, phía trên là vách.
+
+### 3f. Dầm từ dữ liệu: `propose_beams_from_data`
+
+> Dùng propose_beams_from_data với dataPath là `D:\001. BIMTECH PROJECT\261107_InnoCad-mcp\3_output\MB_KC_Tang2_beam.json`.
+
+Thử sau 3b–3e, khi model đã có trục, cột và vách.
+
+- Kế hoạch có 14 mục, 123 dầm, Level 2, mặt dầm bằng level: `B-220x300`, `B-220x300-xem` (D2-DT1 đo 450), `B-220x400` (5 dầm giếng thang D2-X13/X13A), …, `B-350x600` (32), `B-400x600` (50), `B-220x600-xem` (D2-Y4 đo 200). `unsized`: D2-Y8, D2-Y15 ×2.
+- Sau commit: mỗi dầm có Mark = tên trên bản vẽ; đầu dầm tại tâm cột / tim vách / tim dầm đỡ, Revit tự cắt tại cột. Đo D2-X1 dọc trục D: rộng 350, cao 600, mặt trên tại Level 2.
+- Gọi lại → dầm trùng trục được bỏ qua lúc ghi (`skippedExisting`).
+
+### 3g. Sàn từ dữ liệu: `propose_floors_from_data`
+
+> Dùng propose_floors_from_data với dataPath là `D:\001. BIMTECH PROJECT\261107_InnoCad-mcp\3_output\MB_KC_Tang2_slab.json`.
+
+Thử sau 3b–3f, khi model đã có trục, cột, vách, dầm.
+
+- Kế hoạch có 10 mục `F-S1`…`F-S10`: sàn chính (20 vòng trong) + 9 sàn vùng (DOLMIT ×2, ANSI37 ×3, BETONG ×2, ANGLE, ANSI31), cùng dày 120, mặt sàn bằng Level 2, Type `BTC_SanKC_120`; sàn vùng có Comments "Vùng <mẫu>". Xoá sàn cũ trước (sàn chồng sàn đã có bị bỏ qua).
+- Sau commit: sàn bao cả dải bê tông mép trên/trái/phải và phần thò xuống trục A' ở trục 6–12; mọi giếng thang máy, thang bộ, hộp kỹ thuật thủng; dầm, vách, cột không đổi. Diện tích sàn ≈ 1568 m².
+- Gọi lại → sàn chồng sàn đã có nên bỏ qua lúc ghi (`skipped`).
+
+### 4b. Cọc và đài từ dữ liệu: `propose_piles_from_data`
+
+> Dùng propose_piles_from_data với dataPath là `D:\001. BIMTECH PROJECT\261107_InnoCad-mcp\3_output\MB_DaiMong_pile.json`.
+
+Trước đó: trục đã dựng (gốc A-1 trùng Project Base Point), `load_default_family kind=pile` đã nạp `BTC-CocTron_BeTong`, `BTC-DaiMong_1500`, `BTC-BeTongLot_100`.
+
+- Kế hoạch có 51 mục `C-<tên đài>` trên `Level 0` (−650): 45 đài thường dày 2500, 4 đài góc ANGLE dày 1500, 2 đài lõi MTM1/MTM2 dày 2500 lệch −950; 128 cọc (D1000 ×74, D800 ×54); Type `BTC-DaiMong_2500`, `D1000_L30000`, `D800_L30000` tạo lúc ghi.
+- Sau commit: đỉnh cọc = đáy đài + 100 (−3050 / −4000 ở lõi / −2050 ở đài góc), mũi cọc = đỉnh − 30000; lót dày 100 dưới mỗi đài, rộng hơn đài 100 mỗi phía; Mark đài = tên đài, Mark cọc = P1…, Comments cọc = KN1/KN2/KN3; cọc join với đài và lót của nó.
+- Gọi lại → đài, lót, cọc đã có bị bỏ qua lúc ghi.
+
 ## 4. Cọc và đài: `scan_cad_piles` / `propose_piles`
 
-> Quét cọc và đài từ CAD móng bằng scan_cad_piles, rồi propose_piles với capLevelId là Tầng 1 (hoặc level đỉnh đài).
+Cọc và đài giờ **không cần chọn layer**: đọc mọi layer và cân bằng chứng (xem [05](05-cad-to-structure.md)). Dựng trục trước.
+
+> Quét cọc và đài từ CAD móng bằng scan_cad_piles (CAD import thì thêm dwgPath "<đường dẫn .dwg>"). Cho mình xem cọc, đài và bằng chứng, rồi propose_piles với capLevelId là Tầng 1 (hoặc level đỉnh đài).
 
 Đạt khi:
-- `scan_cad_piles` lượt hai có `capGroups`: mỗi nhóm có ký hiệu (`Đ1`) và `thicknessMm` nếu bản vẽ ghi (Text Note). Nhóm thiếu chiều dày thì Claude **hỏi bạn**, không tự chọn.
-- Bản vẽ đài vẽ bằng line rời (đã explode): vẫn ra đủ đài.
+- Gọi **một lần**, không hỏi layer. `sureCaps` và `surePiles` đúng số đài, số cọc của bản vẽ. Ghi lại: đài/cọc nào **sót**, hình nào **thừa**, cái gì nằm ở diện xem lại.
+- **Vòng tròn đầu trục** không thành cọc (nằm trong `droppedPiles` với lý do "vòng tròn đầu trục"). Khung nhà, ô phòng lớn không thành đài.
+- `capGroups`: mỗi nhóm có ký hiệu (`Đ1`) và `thicknessMm` nếu bản vẽ ghi (Text Note hoặc chữ DWG), kèm `evidence`. Nhóm thiếu chiều dày thì Claude **hỏi bạn**, không tự chọn.
+- Bản vẽ đài vẽ bằng line rời (đã explode): vẫn ra đủ đài chữ nhật.
+- Cửa sổ duyệt: mỗi mục đài có dòng "Vì sao: …"; đài chưa chắc ghi "Bằng chứng chưa đủ".
 - Cửa sổ duyệt: mỗi đài một mục `C1`, `C2`..., mô tả như `Đài Đ1 2000x2000 · BTC-DaiMong_1200 · cọc 4×D600 · lót`; đài thiếu chiều dày bị chặn với lý do. Cọc lạc ngoài đài nằm trong mục `P-NOCAP` (bị chặn).
 - Sau commit: đài đúng chiều dày theo từng loại; đỉnh cọc = đáy đài của **chính đài đó**; cạnh đài là số tròn 5 mm; khoảng cách tâm cọc và tâm đài tới trục là bội 5 mm (đo bằng Dimension).
 - Có lớp lót; cọc join với đài và lớp lót của nó; join của các đài khác có sẵn trong model **không bị đổi**.
@@ -98,11 +179,15 @@ Kết quả này quyết định mốc cao độ cho bản nâng cấp U2 (nhậ
 
 ## 5. Cột: `scan_cad_columns` / `propose_columns`
 
-> Quét cột từ CAD tầng 1 bằng scan_cad_columns, rồi propose_columns từ Tầng 1 lên Tầng 2.
+Cột giờ **không cần chọn layer**: đọc mọi layer và cân bằng chứng (xem [05](05-cad-to-structure.md)). Dựng trục trước.
+
+> Quét cột từ CAD tầng 1 bằng scan_cad_columns (CAD import thì thêm dwgPath "<đường dẫn .dwg>"). Cho mình xem các nhóm và bằng chứng, rồi propose_columns từ Tầng 1 lên Tầng 2.
 
 Đạt khi:
-- Nhóm theo ký hiệu (`C1`, `C2`) nếu ký hiệu là Text Note, không thì theo `300x500` (cạnh nhỏ trước). Nhóm có ký hiệu ghi kích thước khác hình vẽ thì có `tagSizeMismatch`. **Ghi lại `taggedColumns`**: bằng 0 nghĩa là chữ nằm trong DWG, Revit không đọc được.
-- `notRectangles` liệt kê cột chữ L, cột dính vách cùng layer, nét hở; không có "cột" nào từ mũi tên hay nét ghi chú.
+- Gọi **một lần**, không hỏi layer. `dwg.attached: true`, `read.hatches` > 0. Ghi lại `read.hatchesWithoutOutline` (hatch không trùng đường bao: hatch của block lật và xoay bị ACadSharp đặt sai, xem mục "còn lại").
+- Nhóm chắc chắn đúng các cột của bản vẽ, mỗi nhóm có `evidence` hợp lý (giao trục, hatch, lặp kích thước). Ghi lại: cột nào **sót**, hình nào **thừa** (mảnh vách, ô ký hiệu), nhóm `-maybe` có gì. Các mảnh vách lõi bị cửa cắt phải nằm ở `-maybe` hoặc bị bỏ, không ở nhóm chắc chắn.
+- Nhóm theo ký hiệu (`C1`, `C2`) nếu có ký hiệu (Text Note hoặc chữ trong DWG), không thì theo `300x500` (cạnh nhỏ trước). Nhóm có ký hiệu ghi kích thước khác hình vẽ thì có `tagSizeMismatch`.
+- Cửa sổ duyệt: nhóm chắc chắn, ở giao trục, Type có sẵn thì **Tự duyệt**; nhóm `-maybe` ghi "Bằng chứng chưa đủ" và ở trạng thái Chờ; mỗi mục có dòng "Vì sao: …".
 - Cửa sổ duyệt: mỗi nhóm một mục, mô tả như `C1 · 300x500 · 12 cột · Type 300x500 (BTC-CotCN_BeTong) · tại A-1, A-2…`.
 - Sau commit: cột đúng tâm, khoảng cách tới trục là bội 5 mm (đo bằng Dimension); cột vẽ lệch nhẹ được đặt thẳng theo trục; **cột chữ nhật đúng hướng b/h** (không bị xoay 90°); tham số Mark có ký hiệu.
 - **Giao trục:** cột vẽ lệch vài mm so với tâm giao trục được đặt đúng tâm; cột biên có mép vẽ gần trục được đặt mép trùng trục. So `tại A-1…` với tham số **Column Location Mark** của Revit. `emptyCrossings` liệt kê đúng các giao trục không có cột. Ghi lại cột nào bị nắn sai (ví dụ cột cố ý lệch 10 mm).
@@ -135,10 +220,20 @@ Vách giờ đọc từ **hatch của file DWG** (xem [05](05-cad-to-structure.m
 - Mỗi nhịp giữa hai cột liền nhau có dầm; dầm đặt **từ tim cột tới tim cột**; giao trục không có cột thì dầm chạy liền qua, không bị chia.
 - Dầm biên lệch trục (mép ngoài bằng mặt cột) đúng vị trí; tim dầm cách trục là bội 5 mm hoặc đúng 0 / mép trùng trục.
 - Mục duyệt ghi nhịp kiểu `A-1 → A-2 (trục A)`; ký hiệu dầm (Text Note) gán đúng dầm cùng phương, lan sang các nhịp thẳng hàng; Mark có ký hiệu.
-- `report.dangling` liệt kê dầm phụ/console (chưa dựng); `report.unusedMarks` liệt kê ký hiệu không gán được. Ghi lại dầm chính nào bị sót và vì sao (nét vẽ, khoảng đứt, layer).
+- `report.dangling` liệt kê dầm phụ/console (dựng ở bước 7b); `report.unusedMarks` liệt kê ký hiệu không gán được. Ghi lại dầm chính nào bị sót và vì sao (nét vẽ, khoảng đứt, layer).
 - Nhóm không có h (không có ký hiệu kích thước) bị chặn và Claude hỏi chiều cao.
 - **Kiểm chứng**: CAD import có Text Note không, hay chữ nằm trong DWG (Revit không đọc được) — khi đó dầm không có ký hiệu.
 - Kiểm chứng tên tham số tiết diện của family `BTC-DamCN_BeTong` đúng là `b`/`h`; dầm Revit tự cắt tại mặt cột khi join.
+
+### 7b. Dầm phụ: `propose_beams secondary=true`
+
+> Dầm chính Tầng 2 đã commit (đúng b×h theo ký hiệu). Đề xuất dầm phụ Tầng 2 bằng propose_beams với secondary=true.
+
+Đạt khi:
+- `report.supports.beams` bằng số dầm chính đã dựng; `report.secondaryBeams` có số dầm phụ tìm được và số chắc chắn.
+- Các dải dầm phụ giữa ô (ví dụ `D2-X15 (220x600)` ở giữa nhịp) ra đủ, **đầu dầm ở tim dầm chính**, không trùng dầm chính đã có.
+- Mỗi mục có dòng "Vì sao"; dầm phụ chia đôi nhịp dầm chính có "+1 chia đều nhịp dầm gối". Ghi lại: dầm phụ nào **sót**, đoạn nào **thừa** (tường xây, nét mép sàn), dầm nào bị "−3 to hơn dầm gối" (thường do dầm chính dựng sai kích thước).
+- Sau commit: Revit nối dầm phụ vào dầm chính (join), đỉnh dầm phụ bằng đỉnh dầm chính.
 
 ## 8. Sàn: `propose_floors`
 
@@ -205,6 +300,12 @@ Lần thử 16–17/10/2026 trên `261016.rvt` (Revit 2025), DWG `MB_KC_*.dwg` c
 | 1. Kết nối | Đạt | Revit 2025, bridge 0.5.0, `devTools: loaded`. Sau khi cài lại, Claude vẫn giữ mô tả tool cũ (thiếu `dwgPath`) nhưng server mới vẫn nhận tham số. |
 | 2. Tầng | Đạt (sau sửa) | 19 tầng (Móng −3600, Tầng 1–18 bước 3600) + CAD từng tầng, ~52 s, không timeout. `Level 1` → `Tầng 1` (đổi tên, không trùng). Lỗi đã sửa: `DaiMong`/`TangKyThuat`/`TangTum` viết liền không nhận; file dải tầng `Tang4-5` chỉ ra 1 tầng; `Level 2` thừa không có mục xoá `D1` (viewport ẩn và work plane grid của view bị coi là đang dùng). Mới: mục `X1` kéo trục theo dải level và level theo trục biên. Chưa thử: Ctrl+Z, ký tự cấm, `viewTemplate`, `cadUnit`, mốc cao độ (C). |
 | 3. Trục | Đạt (sau sửa) | 17 trục, layer `kata_grid` nét `IMPORT-CENTER`, không phải làm tròn nhịp. Lỗi đã sửa: tên trục tự đánh vì chữ đầu trục nằm trong DWG → `propose_grids` đọc file (`dwgPath`); vòng tròn đầu trục là Ellipse (trước bị bỏ); chữ trong block lồng `truc/toado` lấy sai điểm căn; vòng tròn trục ngang cách đầu trục 3,5 m; đường 1800 không tên thành trục A làm lệch tên → giờ là `A'` (đường phụ, Bỏ sẵn), 1-A là trục có tên đầu tiên. File khai Inches nhưng vẽ mm: căn vị trí tự xử lý (tỉ lệ 1/25,4). Mỗi CAD dời theo trục của chính nó, CAD Móng khớp. |
+| 3b. Trục từ dữ liệu | Đạt (2026-11-07) | `TEST.rvt`, model chưa có trục. 17/17 trục khớp dữ liệu đến 0,1 mm, A-1 trùng Project Base Point, nhịp `6700 … 6400` / `1800, 6400, 7200, 6400`, đã ghim. Bubble đúng phía (giả định `RevitHeadAtEnd` đúng). Lỗi đã sửa: `A'` (không bubble trong bản vẽ) hiện bubble bên phải → giờ theo phía của A–D. Grid không có Comments → truy vết nằm trong file kế hoạch. |
+| 3c. Cột từ dữ liệu | Đạt (2026-11-07) | `TEST.rvt`: 51/51 cột khớp dữ liệu, hình chiếu lệch 0 mm, 4 Type đúng b/h (3 tạo mới trong BTC-CotCN_BeTong), hướng cạnh dài đúng (C350x1400 ở A/D theo X, xoay 90° theo Y), Level 2 → Level 3. Kiểm tra gốc đã chặn đúng khi model mất trục (file chưa lưu). Lỗi đã sửa: `blockedGroups` trả lý do đầu tiên (vấn đề chặn). |
+| 3d. Vách từ dữ liệu | Đạt (2026-11-07) | `TEST.rvt` đã có trục và cột: ghi 23 đoạn (21 V300, 2 V220), đúng Type có sẵn, tim vách (location line 0), Structural, Level 2 → Level 3; L/T nối được ở mọi đầu dữ liệu ghi L/T. Người dùng bỏ mảnh 300×300, hình 331×750 và mảnh 260. Lỗi phát hiện ở bộ trích xuất và đã sửa: (1) dải V220 chỉ nối trong cùng đường bao → nay nối cả vách đường bao khác (Revit tự nối đúng như vậy); (2) mảnh 300×260 là phần nối dài vách đứng, không phải V260 (người dùng kéo tay vách xuống 7350 để phủ). Sau sửa, dữ liệu trùng 23/23 vách trong Revit. |
+| 3e. Cửa trong vách (wall/1.1) | Đạt (2026-11-07) | Sau khi xoá vách cũ: 15 vách trùng tim dữ liệu 15/15; 9/9 lỗ cửa khoét đúng vách, đúng vị trí và 0 → 2400 mm từ Level 2 (`openings.cut = 9`). 4 cửa thang máy trên vách x = 38050 nằm trên một vách liền. |
+| 3f. Dầm từ dữ liệu | Đạt (2026-11-07) | 123/123 dầm khớp trục, b×h, Mark, mặt dầm tại Level 2 (Top); 11 Type tạo trong `BTC-DamCN_BeTong`. Revit tự nối đầu dầm vào đầu dầm giao (71 đầu dời 0–200 mm, vẫn trong cột). 3 dầm không kích thước không dựng. |
+| 3g. Sàn từ dữ liệu | Đạt (2026-11-08) | `slab/1.1`: 10 sàn (chính + 9 vùng hatch) `BTC_SanKC_120`, mặt sàn tại Level 2; mọi vòng ngoài/trong khớp dữ liệu đến 1 mm, diện tích từng sàn khớp, tổng 1567,952 m² (bằng một sàn trước đó); sàn vùng có Comments "Vùng <mẫu>". Sàn vùng chạm cạnh sàn chính không bị coi là chồng. Lần đầu bị bỏ qua cả 10 vì sàn cũ chưa xoá. |
 | 4. Cọc, đài | Một phần | 128 cọc (D800×54, D1000×74), 57 đài + 57 lót, đỉnh cọc = đáy đài + 100, join đúng. Lỗi: chiều dài cọc không đặt được (`Length` của `BTC-CocTron_BeTong` chỉ đọc, cọc 6,1 m thay vì 30 m); 13 đường bao không cọc trên `DCE_BaoBeTong` thành đài (6 dựng, 7 lồng trong đài khác, có "floors overlap"); chiều dày đài không đọc được (ký hiệu trong DWG). Số hiệu mục `C…` không theo thứ tự quét. Cần: đài = đường bao chứa cọc, không phụ thuộc layer. |
 | 5. Cột | Đạt, cần nâng cấp | 51 cột (350x1300×4, 350x1400×28, 500x1700×1, 1000x1000×18), cách trục bội 5 mm, Column Location Mark khớp, vị trí đúng (người dùng kiểm tra). `taggedColumns: 0` (ký hiệu trong DWG). Vẫn phải chọn layer — trái hướng "nhận như kỹ sư": hatch `01 Hatch colum` SOLID ×51 đúng bằng số cột, nên nhận cột từ hatch là khả thi. |
 | 6. Vách | Một phần | Đọc DWG khớp 95,1%, `regionFrom: grids`, mẫu cột SOLID học từ cột đã dựng, quét lại `cached: true`, propose lại → `alreadyModeledGroups`. Dựng 17 vách (w300×13, w330×4), 6 vách sai đã xoá: chỉ có đài đỡ 0–67% chiều dài (dải mép trục A/D là dầm), 11 vách lõi nằm 100% trên đài. Lỗi: nhóm w350 trùng cột dẹt đã dựng; type khớp theo bề dày (`CW 102-85-100p`, `Exterior - Brick on Mtl. Stud`) — phải tạo `BTC-VachKC_300/330` bằng send_code. Cần luật: vách phải có đỡ liên tục bên dưới; mẫu hatch BETONG/AR-CONC là bằng chứng bê tông. |

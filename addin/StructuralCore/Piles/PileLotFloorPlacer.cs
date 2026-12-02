@@ -95,12 +95,7 @@ internal static class PileLotFloorPlacer
         doc.Regenerate();
         var bb = cap.get_BoundingBox(null) ?? throw new InvalidOperationException("Không đọc được kích thước đài vừa dựng.");
         var center = new XYZ((bb.Min.X + bb.Max.X) / 2, (bb.Min.Y + bb.Max.Y) / 2, 0);
-        var existingLots = new FilteredElementCollector(doc)
-            .OfCategory(BuiltInCategory.OST_StructuralFoundation)
-            .OfClass(typeof(Floor))
-            .Cast<Floor>()
-            .Where(f => f.FloorType.Id == lotType.Id);
-        if (PileFoundationPlacer.FindDuplicate(center, PileFoundationPlacer.BuildExistingBoxes(existingLots, DuplicateExpandMm)) is not null)
+        if (HasLotAt(doc, lotType, center))
             return null;
 
         var known = capProfile is null ? new Dictionary<ElementId, CurveLoop>() : new Dictionary<ElementId, CurveLoop> { [cap.Id] = capProfile };
@@ -109,6 +104,28 @@ internal static class PileLotFloorPlacer
         var floor = Floor.Create(doc, new List<CurveLoop> { loop }, lotType.Id, capLevel.Id, true, null, 0.0);
         floor.get_Parameter(BuiltInParameter.FLOOR_HEIGHTABOVELEVEL_PARAM)?.Set(bb.Min.Z - capLevel.Elevation);
         return floor;
+    }
+
+    /// <summary>Lean concrete with the outline drawn in the plan, its top at <paramref name="topZ"/> (the cap bottom), in a
+    /// Transaction opened by the caller. Null when a lean slab of that type is already there.</summary>
+    public static Floor? PlaceOutlineInTransaction(Document doc, CurveLoop outline, FloorType lotType, Level level, double topZ)
+    {
+        var points = outline.Select(curve => curve.GetEndPoint(0)).ToList();
+        if (HasLotAt(doc, lotType, new XYZ(points.Average(p => p.X), points.Average(p => p.Y), 0)))
+            return null;
+        var floor = Floor.Create(doc, new List<CurveLoop> { outline }, lotType.Id, level.Id, true, null, 0.0);
+        floor.get_Parameter(BuiltInParameter.FLOOR_HEIGHTABOVELEVEL_PARAM)?.Set(topZ - level.Elevation);
+        return floor;
+    }
+
+    private static bool HasLotAt(Document doc, FloorType lotType, XYZ center)
+    {
+        var existingLots = new FilteredElementCollector(doc)
+            .OfCategory(BuiltInCategory.OST_StructuralFoundation)
+            .OfClass(typeof(Floor))
+            .Cast<Floor>()
+            .Where(f => f.FloorType.Id == lotType.Id);
+        return PileFoundationPlacer.FindDuplicate(center, PileFoundationPlacer.BuildExistingBoxes(existingLots, DuplicateExpandMm)) is not null;
     }
 
     /// <summary>Offset đúng theo biên dạng thật của đài (kể cả xoay/không chữ nhật). Ưu tiên loop sạch đã biết (đài mới tạo cùng lượt, knownCapProfiles) — chỉ đọc qua Sketch.Profile cho đài có sẵn từ trước, fallback hình chữ nhật bbox nếu cả 2 đều không có/không đọc được.</summary>

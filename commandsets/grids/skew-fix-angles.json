@@ -1,0 +1,44 @@
+{
+  "description": "Bước 1 sửa dim lẻ trục xiên: gom các trục xiên song song thành nhóm, đưa cả nhóm về chung một góc (gần góc tròn thì làm tròn, không thì lấy góc CAD hoặc góc trung bình), xoay từng trục quanh giao với trục x=0/y=0, giữ ID.",
+  "write": true,
+  "params": [
+    {
+      "name": "angleSnapDeg",
+      "type": "number",
+      "description": "Bước góc tròn để làm tròn (độ).",
+      "default": 0.5
+    },
+    {
+      "name": "angleSnapTolDeg",
+      "type": "number",
+      "description": "Chỉ làm tròn khi góc nhóm lệch góc tròn không quá giá trị này (độ).",
+      "default": 0.01
+    },
+    {
+      "name": "groupTolDeg",
+      "type": "number",
+      "description": "Hai trục lệch góc không quá giá trị này thì coi là cùng nhóm song song (độ).",
+      "default": 0.05
+    },
+    {
+      "name": "names",
+      "type": "string[]",
+      "description": "Chỉ xét các trục này; bỏ trống = mọi trục xiên."
+    },
+    {
+      "name": "cadId",
+      "type": "elementId",
+      "description": "CAD tham chiếu: nhóm có góc không tròn sẽ lấy đúng góc nét CAD trên layer, thay cho góc trung bình."
+    },
+    {
+      "name": "layer",
+      "type": "string",
+      "description": "Layer trục trong CAD (dùng với cadId).",
+      "default": "S-GRID"
+    }
+  ],
+  "notes": [
+    "2026-11-29, KCI phanngam.rvt: trục Z1–Z7 vẽ từ tọa độ CAD đã làm tròn 1 mm nên lệch góc ~0,0003° và dim ra số lẻ. Chốt Z3–Z6 = 100°, Z7 = 170°, Z1–Z2 = 8,156985714° (góc CAD).",
+    "Chạy lệnh này TRƯỚC grids/skew-fix-spacing: phải chốt góc thì các trục mới song song tuyệt đối để đo khoảng."
+  ]
+}

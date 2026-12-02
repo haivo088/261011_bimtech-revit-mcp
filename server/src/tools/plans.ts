@@ -11,9 +11,11 @@ export const getPlanStatus = defineTool({
   method: "get_plan_status",
   title: "Get plan status",
   description:
-    "Read a plan's status and item counts. Call it when the user says they finished reviewing. "
+    "Read a plan's status and item counts. Call it when the user says they finished reviewing (to wait for their decision without them coming back to chat, use wait_for_plan). "
     + "Statuses: InReview, Approved, Committed, Stale, Cancelled. Only the user can approve a plan, "
-    + "in the Revit review window; approvalId is set once they do.",
+    + "in the Revit review window; approvalId is set once they do. Committed right after their approval means the "
+    + "review window already wrote it (Revit setting \"Bấm Duyệt kế hoạch là ghi vào mô hình ngay\", on by default): "
+    + "nothing is left to commit; carry on with the next step.",
   inputSchema: { planId },
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
 });
@@ -58,11 +60,14 @@ export const commitPlan = defineTool({
   method: "commit_plan",
   title: "Commit approved plan",
   description:
-    "Write the items the user approved in the Revit review window into the model. Call it only after the user "
-    + "says they finished reviewing and get_plan_status shows status Approved; pass that approvalId. "
+    "Write the items the user approved in the Revit review window into the model. Call it after the user says they "
+    + "finished reviewing and get_plan_status shows status Approved, or at once when a propose result says "
+    + "autoApproved: true (the user turned on auto-commit in the Revit settings and every item was sure, so there is "
+    + "nothing to review); pass that approvalId. "
     + "Rejected items are never written. The whole commit is one undo step in Revit. Errors: -32022 the model "
     + "changed since the plan was proposed (plan becomes Stale; propose again), -32023 the approvalId is not the "
-    + "latest (read get_plan_status again). Calling it again on a committed plan returns the same results.",
+    + "latest (read get_plan_status again). Calling it again on a committed plan returns the same results, e.g. a "
+    + "plan the review window already wrote when the user approved it.",
   inputSchema: { planId, approvalId },
   // Plans may hold items that overwrite or delete, so treat a commit as destructive.
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },

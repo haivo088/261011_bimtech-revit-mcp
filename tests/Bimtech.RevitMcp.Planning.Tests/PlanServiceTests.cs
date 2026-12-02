@@ -306,6 +306,113 @@ public sealed class PlanServiceTests : IDisposable
         return _plans.Approve(_document, plan.PlanId);
     }
 
+    [Fact]
+    public void Sure_items_start_approved_but_the_plan_still_needs_the_person()
+    {
+        var sure = Item("E1", "A");
+        sure.Confidence = 0.95;
+        var unsure = Item("E2", "A");
+        unsure.Confidence = 0.49;
+        var blocked = Item("E3", "A");
+        blocked.Confidence = 0.99;
+        blocked.Tier = PlanTier.Blocked;
+
+        var plan = _plans.Create(_document, "set_parameters", "Đặt Comments", scope: null, [sure, unsure, blocked, Item("E4", "A")]);
+
+        Assert.Equal(PlanStatus.InReview, plan.Status);
+        Assert.Null(plan.Approval);
+        Assert.Equal([PlanTier.Auto, PlanTier.Review, PlanTier.Blocked, PlanTier.Review], plan.Items.Select(item => item.Tier));
+        Assert.Equal([PlanItemStatus.Approved, PlanItemStatus.Pending, PlanItemStatus.Pending, PlanItemStatus.Pending],
+            plan.Items.Select(item => item.Status));
+    }
+
+    // The person's auto-commit setting: a plan with nothing to review is approved at once, marked as automatic.
+    [Fact]
+    public void Auto_commit_approves_a_plan_whose_every_item_is_sure()
+    {
+        var plans = new PlanService(new JsonPlanStore(), _clock, autoApproveSure: () => true);
+        var first = Item("E1", "A");
+        first.Confidence = 0.8;
+        var second = Item("E2", "A");
+        second.Confidence = 0.5;
+
+        var plan = plans.Create(_document, "set_parameters", "Đặt Comments", scope: null, [first, second]);
+
+        Assert.Equal(PlanStatus.Approved, plan.Status);
+        Assert.True(plan.Approval!.Automatic);
+        Assert.Equal(["E1", "E2"], plan.Approval.ApprovedItemIds);
+    }
+
+    [Fact]
+    public void Auto_commit_waits_for_the_person_when_anything_needs_a_look()
+    {
+        var plans = new PlanService(new JsonPlanStore(), _clock, autoApproveSure: () => true);
+        var sure = Item("E1", "A");
+        sure.Confidence = 0.9;
+        var unsure = Item("E2", "A");
+        unsure.Confidence = 0.4;
+        var blocked = Item("E3", "A");
+        blocked.Confidence = 0.9;
+        blocked.Tier = PlanTier.Blocked;
+
+        Assert.Equal(PlanStatus.InReview, plans.Create(_document, "set_parameters", "x", null, [sure, unsure]).Status);
+        Assert.Equal(PlanStatus.InReview, plans.Create(_document, "set_parameters", "x", null, [Item("E4", "A")]).Status);
+        Assert.Equal(PlanStatus.InReview, plans.Create(_document, "set_parameters", "x", null, [Item("E5", "A"), blocked]).Status);
+    }
+
+    [Fact]
+    public void Auto_commit_takes_items_rejected_for_the_person_as_decided()
+    {
+        var plans = new PlanService(new JsonPlanStore(), _clock, autoApproveSure: () => true);
+        var sure = Item("E1", "A");
+        sure.Confidence = 0.9;
+        var asBelow = Item("E2", "A");
+        (asBelow.Tier, asBelow.Status, asBelow.AutoStatus) = (PlanTier.Auto, PlanItemStatus.Rejected, PlanItemStatus.Rejected);
+
+        var plan = plans.Create(_document, "set_parameters", "x", null, [sure, asBelow]);
+
+        Assert.Equal(PlanStatus.Approved, plan.Status);
+        Assert.Equal(["E1"], plan.Approval!.ApprovedItemIds);
+        var onlyRejected = Item("E3", "A");
+        (onlyRejected.Tier, onlyRejected.Status, onlyRejected.AutoStatus) = (PlanTier.Auto, PlanItemStatus.Rejected, PlanItemStatus.Rejected);
+        Assert.Equal(PlanStatus.InReview, plans.Create(_document, "set_parameters", "x", null, [onlyRejected]).Status);
+    }
+
+    [Fact]
+    public void List_returns_every_plan_of_the_model()
+    {
+        var first = _plans.Create(_document, "set_parameters", "a", scope: null, [Item("E1", "A")]);
+        var second = _plans.Create(_document, "set_parameters", "b", scope: null, [Item("E1", "A")]);
+        File.WriteAllText(Path.Combine(_folder, "pln_20260101_abcdef.json"), "not a plan");
+
+        Assert.Equal(new[] { first.PlanId, second.PlanId }.Order(), _plans.List(_document).Select(plan => plan.PlanId).Order());
+    }
+
+    [Fact]
+    public void Without_auto_commit_a_sure_plan_still_waits_for_the_person()
+    {
+        var sure = Item("E1", "A");
+        sure.Confidence = 0.9;
+
+        var plan = _plans.Create(_document, "set_parameters", "Đặt Comments", scope: null, [sure]);
+
+        Assert.Equal(PlanStatus.InReview, plan.Status);
+        Assert.Null(plan.Approval);
+    }
+
+    [Fact]
+    public void Reviewer_can_undo_an_automatic_approval()
+    {
+        var sure = Item("E1", "A");
+        sure.Confidence = 0.95;
+        var plan = _plans.Create(_document, "set_parameters", "Đặt Comments", scope: null, [sure, Item("E2", "A")]);
+
+        plan = _plans.SetItemStatus(_document, plan.PlanId, ["E1"], PlanItemStatus.Rejected);
+        plan = _plans.SetItemStatus(_document, plan.PlanId, ["E2"], PlanItemStatus.Approved);
+
+        Assert.Equal(["E2"], _plans.Approve(_document, plan.PlanId).Approval!.ApprovedItemIds);
+    }
+
     private static PlanItem Item(string itemId, string value) => new()
     {
         ItemId = itemId,
