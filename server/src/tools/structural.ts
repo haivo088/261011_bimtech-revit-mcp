@@ -146,7 +146,7 @@ export const proposeWallsFromData = defineTool({
   method: "propose_walls_from_data",
   title: "Propose walls from clean data",
   description:
-    "Plan structural walls from a clean wall data file (schema wall/1.0, <name>_wall.json made by the extraction"
+    "Plan structural walls from a clean wall data file (schema wall/1.1, <name>_wall.json made by the extraction"
     + " pipeline from the drawing read through InnoCAD), without changing the model and without any CAD import or scan."
     + " Each wall is a centreline (ends already moved to the centrelines of the walls it joins, so Revit joins L and T"
     + " corners) with a thickness. Positions are from the data's grid origin (e.g. A-1), which must sit on the Project"
@@ -163,7 +163,7 @@ export const proposeWallsFromData = defineTool({
     + " once; then wait_for_plan or get_plan_status and commit_plan.",
   inputSchema: {
     dataPath: z.string().min(1).max(1024).regex(/\.json$/i)
-      .describe("Full path of the wall/1.0 file, e.g. D:\\Project\\3_output\\MB_KC_Tang2_wall.json."),
+      .describe("Full path of the wall/1.1 file, e.g. D:\\Project\\3_output\\MB_KC_Tang2_wall.json."),
     baseLevelId: elementId.optional().describe("Bottom level of the walls; default: the file's meta.level.base by name."),
     topLevelId: elementId.optional().describe("Top level; default: the file's meta.level.top (\"next\" = next level up)."),
     types: typeMapOrNew("V300", "the company type BTC-VachKC_<b>"),
@@ -210,7 +210,7 @@ export const proposeFloorsFromData = defineTool({
   method: "propose_floors_from_data",
   title: "Propose floors from clean data",
   description:
-    "Plan structural floors from a clean slab data file (schema slab/1.0, <name>_slab.json made by the extraction"
+    "Plan structural floors from a clean slab data file (schema slab/1.1, <name>_slab.json made by the extraction"
     + " pipeline from the drawing read through InnoCAD), without changing the model and without tracing beams or any"
     + " CAD import. Each slab is an outline (everything the slab edge encloses, walls and columns included) with a"
     + " thickness and a top offset from the level, and its openings (lift shafts, stairs, ducts: regions marked with an"
@@ -223,7 +223,7 @@ export const proposeFloorsFromData = defineTool({
     + " the review window in Revit and returns a planId at once; then wait_for_plan or get_plan_status and commit_plan.",
   inputSchema: {
     dataPath: z.string().min(1).max(1024).regex(/\.json$/i)
-      .describe("Full path of the slab/1.0 file, e.g. D:/Project/3_output/MB_KC_Tang2_slab.json."),
+      .describe("Full path of the slab/1.1 file, e.g. D:/Project/3_output/MB_KC_Tang2_slab.json."),
     levelId: elementId.optional().describe("Level of the slab top; default: the file's meta.level.base by name."),
     floorTypeId: elementId.optional().describe("Floor type for every slab; default: BTC_SanKC_<thickness>."),
   },

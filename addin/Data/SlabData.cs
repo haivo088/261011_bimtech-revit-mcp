@@ -1,6 +1,6 @@
 namespace Bimtech.RevitMcp.Data;
 
-// Clean slab data produced outside Revit (schema "slab/1.0", read from the drawing through InnoCAD). Plain records, no
+// Clean slab data produced outside Revit (schema "slab/1.1", read from the drawing through InnoCAD). Plain records, no
 // Revit types. Coordinates are millimeters from the grid origin (e.g. A-1), the same origin as grid/1.0.
 
 // One slab: outer loop, thickness, top offset from the level, the ids of its openings, and (slab/1.1) its inner loops:

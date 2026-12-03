@@ -1,6 +1,6 @@
 namespace Bimtech.RevitMcp.Data;
 
-// Clean wall data produced outside Revit (schema "wall/1.0", read from the drawing through InnoCAD). Plain records, no
+// Clean wall data produced outside Revit (schema "wall/1.1", read from the drawing through InnoCAD). Plain records, no
 // Revit types. Coordinates are millimeters from the grid origin (e.g. A-1), the same origin as grid/1.0.
 
 // One straight wall: centreline X1,Y1 -> X2,Y2 (ends already moved to the centrelines of the walls they join).

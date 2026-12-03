@@ -78,7 +78,7 @@ Phần đọc và lập mục không dùng Revit API, có kiểm thử trong `te
 
 10. **`dryRun: true`:** chỉ kiểm tra, không tạo plan, không mở cửa sổ duyệt: trả từng nhóm (Type, số cột, Blocked kèm lý do). Dùng trước khi chưa chắc Type để không phải huỷ plan đang chờ duyệt.
 
-Ảnh chụp cột trước/sau QC: command set `columns/snapshot` (`send_code script="columns/snapshot" args={label, levels, outPath}`), ghi JSON + CSV khoá UniqueId.
+Ảnh chụp cột trước/sau QC: command set `columns/snapshot` (`send_code script="columns/snapshot" args={label, levels, outPath}`), ghi JSON + CSV khoá UniqueId. So trước/sau QC: `columns/compare` (`args={beforePath, afterPath, outPath}`), cùng dạng kết quả với `beams/compare`.
 
 Kết quả trả về kèm `adjustments`, `dataIssues`, `emptyCrossings`, `hidden`, `wallLikeLeftForWalls` (đường bao giống vách để bước vách). Phần đọc và lập mục không dùng Revit API, có kiểm thử trong `tests/Bimtech.RevitMcp.Planning.Tests/ColumnDataTests.cs` với file thật `Data/MB_KC_Tang2_column.json` (51 cột).
 
