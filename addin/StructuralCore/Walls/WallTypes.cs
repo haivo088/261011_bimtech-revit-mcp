@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace Bimtech.RevitMcp.Recognition;
+namespace Bimtech.StructuralCore.Walls;
 
 // Which Basic Wall type a structural wall group of a given thickness uses, like an engineer picks it:
 //   1. the company type "BTC-VachKC_<b>" of exactly that thickness;

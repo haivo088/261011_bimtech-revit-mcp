@@ -38,7 +38,6 @@ public sealed class PlanActions
         new CreateLevelAction(),
         new DeleteLevelAction(),
         new CreateGridAction(),
-        new MoveCadAction(),
         new FitDatumExtentsAction(),
         new CreateWallsAction(),
         new CreateFloorAction(),

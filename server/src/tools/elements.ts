@@ -57,7 +57,7 @@ export const proposeChangeType = defineTool({
     + " Opens the review window and returns a planId at once; then get_plan_status and commit_plan (one Ctrl+Z).",
   inputSchema: {
     elementIds: z.array(elementId).min(1).max(1000).describe("Elements whose type to change."),
-    typeId: elementId.describe("Target type, e.g. a wall type ID from scan_cad_walls or get_elements with includeTypes=true."),
+    typeId: elementId.describe("Target type, e.g. a wall type ID from get_elements with includeTypes=true."),
   },
   // Saves a plan file but never changes the model.
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false },

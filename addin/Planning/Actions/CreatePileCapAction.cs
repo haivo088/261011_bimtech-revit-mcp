@@ -5,7 +5,7 @@ using Bimtech.StructuralCore.Piles;
 
 namespace Bimtech.RevitMcp.Planning.Actions;
 
-// Writes the items of propose_piles: one pile cap with its piles and lean concrete, in one transaction.
+// Writes the items of propose_piles_from_data: one pile cap with its piles and lean concrete, in one transaction.
 //   { "capLevelId": "..", "outline": [[x, y], ...], "capTypeId": "..." | null, "capThicknessMm": 1200,
 //     "capTemplateTypeId": "..." | null, "lotTypeId": "..." | null, "lotOffsetMm": 50, "embedmentMm": 100,
 //     "pileLengthMm": 32000 | null, "join": true,

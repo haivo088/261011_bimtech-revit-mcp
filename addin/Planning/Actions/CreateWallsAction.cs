@@ -5,12 +5,12 @@ using Bimtech.StructuralCore.Walls;
 
 namespace Bimtech.RevitMcp.Planning.Actions;
 
-// Writes the items of propose_walls: one wall group per item, placed between two levels.
+// Writes the items of propose_walls_from_data: one wall group per item, placed between two levels.
 //   { "thicknessMm": 200, "tagName": "V1", "typeId": "123" | null, "templateTypeId": "456" | null,
 //     "companyTypeOnly": false, "baseLevelId": "..", "topLevelId": "..", "baseOffsetMm": 0, "topOffsetMm": 0,
 //     "tagParameterName": null, "lines": [[x0, y0, x1, y1], ...],
 //     "openings": [[x0, y0, x1, y1, sillMm, headMm], ...] }   (mm, model coordinates; openings optional, see WallOpenings)
-// Without typeId, a type matching by Recognition.WallTypes is reused (also one an earlier item just created; with
+// Without typeId, a type matching by WallTypes is reused (also one an earlier item just created; with
 // companyTypeOnly only a BTC-VachKC_ type), else "BTC-VachKC_<b>" is duplicated from templateTypeId. Parts of a centerline already covered by a wall are skipped (WallPlacer).
 public sealed class CreateWallsAction : IPlanAction
 {

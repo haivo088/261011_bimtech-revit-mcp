@@ -11,7 +11,7 @@ public sealed record ColumnTypeChoice(string? TypeId, string? TemplateFamilyId, 
     public bool CreatesType => TypeId is null && Problem is null;
 }
 
-// Turns column/1.x data into create_columns review items (same params as propose_columns, so CreateColumnsAction,
+// Turns column/1.x data into create_columns review items (so CreateColumnsAction,
 // the preview and commit_plan work unchanged): one item per type, planted columns in their own item, hidden columns
 // not built. No Revit types: the command passes the base point, level IDs, the type choice and the existing check.
 // A round type adds shape "round" and diameterMm; each column carries its member name (BTC-TenCauKien) when known.

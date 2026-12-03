@@ -2,19 +2,10 @@ import { z } from "zod";
 import { defineTool, readOnly } from "./define.js";
 import { elementId } from "./schemas.js";
 
-// CAD-to-structure workflow. Each element kind follows the same steps:
-//   list_cad_sources → scan_cad_<kind> (layers) → scan_cad_<kind> (groups, scanId) → propose_<kind>
-//   → the user reviews the plan in Revit → commit_plan. Beams need no scan: propose_beams reads the CAD itself.
-// Geometry stays in the add-in; tools exchange scanId/planId and summaries only.
+// Structure from clean data: the CAD is read outside Revit (InnoCAD MCP + extraction scripts) into data files;
+// propose_<kind>_from_data plans the elements → the user reviews the plan in Revit → commit_plan.
+// Geometry stays in the add-in; tools exchange planId and summaries only.
 
-const regionMm = z.object({
-  minX: z.number(), minY: z.number(), maxX: z.number(), maxY: z.number(),
-}).describe("Optional plan rectangle in millimeters (model coordinates); only outlines whose center lies inside are kept.");
-
-const viewId = elementId.optional()
-  .describe("Plan view showing the CAD. Defaults to the CAD's own view if it is view-specific, else the active view.");
-const layerList = (what: string) => z.array(z.string().min(1).max(255)).max(50).optional()
-  .describe(`CAD layer names holding ${what}, exactly as returned by the first call.`);
 const typeMap = (example: string) => z.record(z.string(), elementId).optional()
   .describe(`Type to use per group key, e.g. {"${example}": "12345"}. Overrides automatic matching.`);
 // Walls and columns also take "new": that group gets a new company type even when an existing type has its size.
@@ -22,17 +13,6 @@ const typeMapOrNew = (example: string, newType: string) =>
   z.record(z.string(), z.union([elementId, z.literal("new")])).optional()
     .describe(`Type to use per group key: an existing type ID, or "new" for ${newType}, e.g. {"${example}": "12345",`
       + ` "${example}b": "new"}. Overrides automatic matching.`);
-
-export const listCadSources = defineTool({
-  name: "list_cad_sources",
-  method: "list_cad_sources",
-  title: "List CAD sources",
-  description:
-    "List CAD imports and links in the open model with their IDs, and whether the active view is a plan."
-    + " Start here before scanning a CAD drawing.",
-  inputSchema: {},
-  annotations: readOnly,
-});
 
 // Saves a plan file and opens the review window, but never changes the model.
 const propose = { readOnlyHint: true, destructiveHint: false, idempotentHint: false };
@@ -67,8 +47,7 @@ export const proposeLevels = defineTool({
     + " Levels nobody uses get a delete item that starts rejected. When the model has grids, the last item X1 makes"
     + " every grid span every level and every level span the grids. Use suggest_levels_from_folder to build the table"
     + " from DWG file names. Opens the review window in Revit and returns a planId at once; ask the user to review in"
-    + " Revit, then get_plan_status and commit_plan. After the commit check each item's cadWarning (wrong DWG unit),"
-    + " then list_cad_sources and propose_grids to build grids and align the CAD.",
+    + " Revit, then get_plan_status and commit_plan. After the commit check each item's cadWarning (wrong DWG unit).",
   inputSchema: {
     levels: z.array(z.object({
       name: z.string().min(1).max(255).describe("Level name, e.g. \"Tầng 2\"."),
@@ -93,44 +72,6 @@ export const proposeLevels = defineTool({
   timeoutMs: 60000,
 });
 
-export const proposeGrids = defineTool({
-  name: "propose_grids",
-  method: "propose_grids",
-  title: "Propose grids from CAD",
-  description:
-    "Plan grids read from one CAD drawing, without changing the model. Grid lines are found by their line pattern"
-    + " (center / dash-dot) first, then circles with a name at their ends (grid bubbles), then a layer name with GRID,"
-    + " TRUC/TRỤC or AXIS; or pass gridLayer. Names come from the texts in the bubbles, read from the DWG file (dwgPath for an import; a link's file is found),"
-    + " else 1, 2, 3... (vertical, left to right) and A, B, C... (horizontal, bottom up). Each bay is snapped to"
-    + " snapModuleMm when within snapToleranceMm (5998.7 → 6000) and grids are laid out from the first axis, which"
-    + " sits on the Project Base Point. This CAD and every CAD in alignCadIds (usually the other storeys' CAD) is moved"
-    + " by its own vector, found by matching its axes to this grid; where that fails it uses this CAD's vector and says"
-    + " so. Skewed grids are reported, not built. Grids and moved CAD are pinned unless pin is false. One review item"
-    + " per grid and per CAD move; names already in the model are Blocked. A line without a name among named grids (likely a slab edge) is named after its nearest grid, A', and starts rejected; grid 1-A is the first named grid. The last item X1 fits datums: every grid spans every level and every level spans the grids. Opens the review window in Revit and returns"
-    + " a planId at once; then get_plan_status and commit_plan.",
-  inputSchema: {
-    cadId: elementId.describe("CAD import or link with the grid lines, from list_cad_sources."),
-    viewId,
-    alignCadIds: z.array(elementId).max(200).optional()
-      .describe("Other CAD imports or links to move onto the grid, e.g. every storey's CAD."),
-    gridLayer: z.string().min(1).max(255).optional()
-      .describe("CAD layer holding the grid lines, when automatic detection picks the wrong one."),
-    dwgPath: z.string().min(1).max(1024).optional()
-      .describe("Full path of the CAD's DWG file, for an imported CAD (a link's file is found): grid names are read from the texts in the file's bubbles, which Revit does not expose. Without it an import's grids are numbered."),
-    snapModuleMm: z.number().min(0).max(1000).optional()
-      .describe("Bays are snapped to multiples of this (default 50). 0 only rounds to whole mm."),
-    snapToleranceMm: z.number().min(0).max(100).optional()
-      .describe("Largest drawing error snapped away (default 10); bays further off keep their measured size."),
-    pin: z.boolean().optional().describe("Pin the new grids and moved CAD (default true)."),
-    gridMarginMm: z.number().min(0).max(50000).optional()
-      .describe("The last item X1 makes every grid run from the lowest level minus this to the highest level plus this (default 1000)."),
-    levelMarginMm: z.number().min(0).max(50000).optional()
-      .describe("X1 makes every level run past the outer grids by this in the elevations (default 2000)."),
-  },
-  annotations: propose,
-  timeoutMs: 120000,
-});
-
 export const proposeGridsFromData = defineTool({
   name: "propose_grids_from_data",
   method: "propose_grids_from_data",
@@ -139,10 +80,10 @@ export const proposeGridsFromData = defineTool({
     "Plan grids from a clean grid data file (schema grid/1.0, <name>_grid.json made by the CAD extraction pipeline),"
     + " without changing the model and without any CAD import: names, positions, bubble ends and CAD handles come from"
     + " the file, which was already checked (dimensions, name sequence, unit). The data's origin (e.g. A-1) sits on the"
-    + " Project Base Point. One review item per grid, same as propose_grids; names already in the model, duplicate or"
+    + " Project Base Point. One review item per grid; names already in the model, duplicate or"
     + " missing names are Blocked. The plan file keeps each grid's CAD handle and source hash (Revit grids have no Comments). Files with"
-    + " another schema version, a unit other than mm or a rotated grid system are refused. The last item X1 fits"
-    + " datums like propose_grids. Tell the user the file's dataIssues. Opens the review window in Revit and returns a"
+    + " another schema version, a unit other than mm or a rotated grid system are refused. The last item X1 makes"
+    + " every grid span every level and every level span the grids. Tell the user the file's dataIssues. Opens the review window in Revit and returns a"
     + " planId at once; then wait_for_plan or get_plan_status and commit_plan.",
   inputSchema: {
     dataPath: z.string().min(1).max(1024).regex(/\.json$/i)
@@ -324,81 +265,6 @@ export const proposePilesFromData = defineTool({
   timeoutMs: 120000,
 });
 
-export const scanCadWalls = defineTool({
-  name: "scan_cad_walls",
-  method: "scan_cad_walls",
-  title: "Scan CAD for walls",
-  description:
-    "Read structural walls from a CAD drawing. Normally (no layers): from the hatches of the DWG file itself, read from"
-    + " disk (a linked CAD's own file, or dwgPath for an imported one) and placed on the CAD by matching lines. Every"
-    + " separate area of a hatch is read; a wall is a thin band with open space on both long sides (bands inside a"
-    + " larger hatched area, e.g. a floor zone, are not walls). Each wall is weighed like an engineer would: concrete"
-    + " hatch pattern (BETONG...) or one shared with the columns, concrete thickness, on a grid, joined to a modeled"
-    + " column, on a wall of the storey below, over a modeled pile cap, part of a core (with lift text); masonry"
-    + " thickness (unless the hatch is concrete), flat-column proportions or a column/masonry layer name count against."
-    + " When pile caps are modeled, a wall over none and on no wall below is always to review. Column-sized hatches and"
-    + " strips inside modeled columns are never walls. Model the foundations first. Walls are grouped by thickness: \"w300\" (enough evidence, proposed by default) and \"w300-maybe\" (to"
-    + " review, only when included), each with its evidence counts, type suggestions and a scanId for propose_walls."
-    + " Model the grids and columns first: the region defaults to the grids' extent and they add evidence. With"
-    + " layers: the older reading of parallel line pairs on those layers, for drawings without hatches. Reading a"
-    + " large DWG takes up to a minute the first time; repeated scans reuse it. Changes nothing in the model.",
-  inputSchema: {
-    cadId: elementId.describe("CAD import or link ID from list_cad_sources."),
-    viewId,
-    levelId: elementId.optional().describe("Base level of the walls. Default: the plan view's level."),
-    dwgPath: z.string().min(1).max(1024).optional()
-      .describe("Absolute path of the DWG/DXF file of an imported (not linked) CAD. A linked CAD's own file is used by default."),
-    region: regionMm.optional(),
-    gridToleranceMm: z.number().min(0).max(200).optional().describe("How close to a grid a wall face or centre counts as on it (default 15)."),
-    columnMaxLengthMm: z.number().min(0).max(5000).optional()
-      .describe("Hatches no longer than this are columns, not walls (default 1000)."),
-    layers: layerList("wall outlines").describe("Only for drawings without hatches: layers holding wall outlines as line pairs."),
-    textSearchMm: z.number().min(1).max(20000).optional()
-      .describe("With layers only: how far from a wall to look for its text."),
-  },
-  annotations: readOnly,
-  timeoutMs: 300000,
-});
-
-export const proposeWalls = defineTool({
-  name: "propose_walls",
-  method: "propose_walls",
-  title: "Propose walls from scan",
-  description:
-    "Plan structural walls from a scan between two levels, without changing the model. One review item per wall group;"
-    + " parts of centerlines already covered by a wall are skipped. Groups proposed by default (\"wNNN\" from"
-    + " hatches, or with a tag name) are proposed unless listed in 'exclude'; the others only when listed in 'include'. Type per group: 'types' entry, else"
-    + " \"BTC-VachKC_<b>\" of exactly that thickness, else an existing concrete Basic Wall within 1 mm (Revit template"
-    + " walls such as CW..., Brick, Masonry, Stud are never used), else a new type \"BTC-VachKC_<b>\" duplicated at"
-    + " commit from templateTypeId (default: an existing BTC-VachKC_ type, else a concrete one). A 'types' value of"
-    + " \"new\" asks for BTC-VachKC_<b> even when another type matches. Opens the review window and returns a planId"
-    + " at once; then get_plan_status and commit_plan.",
-  inputSchema: {
-    scanId: z.string().min(1).max(64).describe("scanId from scan_cad_walls."),
-    baseLevelId: elementId.describe("Level at the bottom of the walls."),
-    topLevelId: elementId.describe("Level at the top of the walls."),
-    baseOffsetMm: z.number().min(-100000).max(100000).optional().describe("Offset from the base level (default 0)."),
-    topOffsetMm: z.number().min(-100000).max(100000).optional().describe("Offset from the top level (default 0)."),
-    include: z.array(z.string().min(1).max(200)).max(500).optional()
-      .describe("Keys of groups not proposed by default to propose as well (\"w300-maybe\", or groups without a tag name)."),
-    exclude: z.array(z.string().min(1).max(200)).max(500).optional()
-      .describe("Keys of groups not to propose."),
-    types: typeMapOrNew("w300", "the company type BTC-VachKC_<b>"),
-    templateTypeId: elementId.optional()
-      .describe("Basic Wall type to duplicate for groups that get a new type BTC-VachKC_<b>."),
-    onlySupported: z.boolean().optional()
-      .describe("Keep only walls with a wall or foundation within 500 mm below. Default false."),
-    extendToColumns: z.boolean().optional()
-      .describe("Extend wall ends to the nearest structural columns at the base level. Default false."),
-    columnSearchMm: z.number().min(1).max(20000).optional()
-      .describe("How far to look for a column from a wall end (default 3000)."),
-    tagParameterName: z.string().min(1).max(200).optional()
-      .describe("Text parameter of the wall that receives the group's tag name, e.g. \"Mark\"."),
-  },
-  annotations: propose,
-  timeoutMs: 120000,
-});
-
 export const proposeFloors = defineTool({
   name: "propose_floors",
   method: "propose_floors",
@@ -420,38 +286,6 @@ export const proposeFloors = defineTool({
   timeoutMs: 120000,
 });
 
-export const scanCadColumns = defineTool({
-  name: "scan_cad_columns",
-  method: "scan_cad_columns",
-  title: "Scan CAD for columns",
-  description:
-    "Read structural columns from a CAD drawing as an engineer would, from every layer: rectangles of column size"
-    + " (100-2000 mm, possibly rotated) drawn as polylines or loose lines, each weighed on evidence: at a grid crossing"
-    + " or on a grid, filled with a hatch of the DWG file, its size repeated, a mark beside it (\"C1 300x500\"), a column"
-    + " or pile cap of the storey below, a column-like layer name; against: inside a wall hatch, a row of pieces of one"
-    + " thickness a door apart (a wall cut by doors), a layer named like doors or furniture, alone off every grid,"
-    + " crossed by an X but not filled where the drawing fills its crossed columns (a floor opening; needs the DWG"
-    + " hatches, so pass dwgPath for an imported CAD)."
-    + " Hatches come from the DWG file on disk (a linked CAD's own file, or dwgPath for an imported one); without it"
-    + " the scan still works, with less evidence. Groups by mark (\"C1\") or size small side first (\"300x500\"): sure"
-    + " groups, and \"300x500-maybe\" groups to review. Model the grids (and the storey below) first: the region"
-    + " defaults to the grids' extent and they add evidence. Returns each group's evidence counts, type suggestions"
-    + " (exactType or nearestType), mark/size mismatches and a scanId for propose_columns. Round columns are not"
-    + " supported. Changes nothing.",
-  inputSchema: {
-    cadId: elementId.describe("CAD import or link ID from list_cad_sources."),
-    viewId,
-    levelId: elementId.optional()
-      .describe("Base level of the columns, whose columns and pile caps below add evidence. Default: the plan view's level."),
-    dwgPath: z.string().min(1).max(1024).optional()
-      .describe("Absolute path of the DWG/DXF file of an imported (not linked) CAD, for hatch evidence. A linked CAD's own file is used by default."),
-    layers: layerList("column outlines").describe("Optional: only outlines on these CAD layers. Default: every layer, weighed on evidence."),
-    region: regionMm.optional(),
-  },
-  annotations: readOnly,
-  timeoutMs: 300000,
-});
-
 export const loadDefaultFamily = defineTool({
   name: "load_default_family",
   method: "load_default_family",
@@ -460,179 +294,13 @@ export const loadDefaultFamily = defineTool({
     "Load a company structural family packaged with the add-in: column BTC-CotCN_BeTong (b/h), round_column"
     + " BTC-CotTron_BeTong (b = diameter, types D<d>), beam BTC-DamCN_BeTong (b/h), or pile BTC-CocTron_BeTong"
     + " (Diameter). For piles it also creates the default cap (BTC-DaiMong_1500) and lean-concrete (BTC-BeTongLot_100)"
-    + " Foundation Slab types when missing. Use when a scan reports no suitable type; its familyId is the"
-    + " templateFamilyId for propose_columns/propose_beams (templateRoundFamilyId for round columns in"
-    + " propose_columns_from_data). Does nothing if already loaded. Confirm with the user first.",
+    + " Foundation Slab types when missing. Use when no suitable type exists; its familyId is the"
+    + " template family of the *_from_data tools (templateRoundFamilyId for round columns in propose_columns_from_data). Does nothing if already loaded. Confirm with the user first.",
   inputSchema: {
     kind: z.enum(["column", "round_column", "beam", "pile"]).describe("Which family to load."),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
   timeoutMs: 60000,
-});
-
-export const proposeColumns = defineTool({
-  name: "propose_columns",
-  method: "propose_columns",
-  title: "Propose columns from scan",
-  description:
-    "Plan structural columns from a scan between two levels, without changing the model. One review item per group"
-    + " (mark and size). Columns usually stand at grid crossings: per direction, a column drawn within gridToleranceMm"
-    + " (default 15) of centred on a grid or of its face on the grid is set exactly there, other offsets are rounded to"
-    + " snapMm (default 5). Items name the crossings (\"A-1\"); columns on one grid only or on none are flagged; grid"
-    + " crossings with no column are returned in emptyCrossings for the user to check. A column drawn within 2° of the"
-    + " grid direction is set straight; columns drawn twice are placed once; columns already in the model at that spot"
-    + " (any family) are skipped. Columns at the spot and size of ones the user rejected on the storey below (the"
-    + " committed column plans ending at baseLevelId; a spot built later is no longer rejected) get their own item per group, already rejected (\"Tự bỏ\";"
-    + " rejectedAsBelow counts them); the user may still approve it."
-    + " Type per group: its entry in 'types', else an existing type with matching b/h, else a b×h type"
-    + " created in templateFamilyId. A 'types' value of \"new\" skips the matching: the b×h type in templateFamilyId"
-    + " (default BTC-CotCN_BeTong when loaded). The mark goes to the Mark parameter (writeMark, default true). Opens the review"
-    + " window and returns a planId at once; then get_plan_status, and commit_plan unless the window already wrote it.",
-  inputSchema: {
-    scanId: z.string().min(1).max(64).describe("scanId from scan_cad_columns."),
-    baseLevelId: elementId.describe("Bottom level of the columns."),
-    topLevelId: elementId.describe("Top level of the columns; must be higher than the base level."),
-    types: typeMapOrNew("C1", "a b×h type in templateFamilyId"),
-    templateFamilyId: elementId.optional()
-      .describe("Column family (familyId from a scan type or load_default_family) in which to create types for groups with no matching type or \"new\"."),
-    snapMm: z.number().min(0).max(100).optional()
-      .describe("Round each column's offset from the nearest grid to this (default 5); 0 keeps the drawing's position."),
-    gridToleranceMm: z.number().min(0).max(100).optional()
-      .describe("A column drawn this close to centred on a grid, or to its face on the grid, is set exactly there (default 15)."),
-    gridMarginMm: z.number().min(0).max(5000).optional()
-      .describe("A grid counts as passing through a column when within this of its faces (default 300)."),
-    writeMark: z.boolean().optional().describe("Write the column mark to the Mark parameter (default true)."),
-  },
-  annotations: propose,
-  timeoutMs: 120000,
-});
-
-export const proposeBeams = defineTool({
-  name: "propose_beams",
-  method: "propose_beams",
-  title: "Propose main beams from CAD",
-  description:
-    "Plan the main beams of one level from a CAD plan, without changing the model. Model the columns (and walls) below"
-    + " the level first: they are the supports. A beam is a pair of parallel CAD lines leaving a column (100-1000 mm"
-    + " apart, middle within the column) and reaching the next column or wall in line, across gaps where other beams"
-    + " cross. Beams run centre to centre of their supports and split only at supports, not at grid crossings. Marks"
-    + " like \"D1 (220x600)\" are read from Text Notes in the view, or from the DWG file itself (dwgPath for an import;"
-    + " a link's file is found) when the view has none (the nearest beam parallel to the text, within tagDistanceMm of"
-    + " its face, then spread along the beams in line); a mark without size (\"D1\") takes the size of the marks of the"
-    + " same name elsewhere when they agree; b comes from the mark, else from the lines; h only from the mark or heightsMm, else"
-    + " the group is Blocked: ask the user. The offset from the grid is set like columns (centred or face on the grid"
-    + " within gridToleranceMm, else rounded to snapMm). One review item per group (mark and size); beams already in"
-    + " the model are skipped. Reports dangling edges (secondary beams or consoles) and unused marks."
-    + " Secondary beams are a second step: after the main beams are committed, call again with secondary=true. The"
-    + " beams in the model at the level then become supports: a pair of lines leaving a beam's side face (or a wall)"
-    + " and reaching the next beam, column or wall is a secondary beam, its ends on the supporting beams' centre lines."
-    + " Each is weighed on evidence (mark \"DP1\" or \"D2-X3\", an even division of the supporting span or a grid, dashed"
-    + " lines, continuing in line; against: wider or deeper than its support, on a wall hatch, under 1 m, broken lines);"
-    + " groups not all sure are never auto-approved. Consoles are not placed."
-    + " Opens the review window and returns a planId at once; then get_plan_status and commit_plan.",
-  inputSchema: {
-    cadId: elementId.describe("CAD import or link ID from list_cad_sources."),
-    viewId,
-    levelId: elementId.describe("Level the beams are placed on (top of beam at the level plus offsetMm)."),
-    dwgPath: z.string().min(1).max(1024).optional()
-      .describe("Full path of the CAD's DWG file, for an imported CAD: beam marks like \"D2-X1(350x600)\" are texts in the file, which Revit does not expose."),
-    offsetMm: z.number().min(-100000).max(100000).optional().describe("Top of beam above the level (default 0)."),
-    layers: layerList("beam edges").describe("Optional: only lines on these CAD layers. Default: every layer."),
-    types: typeMap("D1"),
-    heightsMm: z.record(z.string(), z.number().min(100).max(5000)).optional()
-      .describe("Beam height h per group key for groups whose mark gives no size, e.g. {\"b220\": 500}. Ask the user."),
-    templateFamilyId: elementId.optional()
-      .describe("Beam family in which to create b×h types. Default: BTC-DamCN_BeTong when loaded (load_default_family kind=beam)."),
-    writeMark: z.boolean().optional().describe("Write the beam mark to the Mark parameter (default true)."),
-    secondary: z.boolean().optional()
-      .describe("Second step, after the main beams are committed: find beams resting on the beams in the model (default false)."),
-    snapMm: z.number().min(0).max(100).optional()
-      .describe("Round each beam's offset from the nearest grid to this (default 5); 0 keeps the drawing's position."),
-    gridToleranceMm: z.number().min(0).max(100).optional()
-      .describe("A beam drawn this close to centred on a grid, or to its face on the grid, is set exactly there (default 15)."),
-    gridMarginMm: z.number().min(0).max(5000).optional()
-      .describe("A grid counts as passing through a beam when within this of its faces (default 300)."),
-    minWidthMm: z.number().min(50).max(2000).optional().describe("Narrowest beam (default 100)."),
-    maxWidthMm: z.number().min(50).max(3000).optional().describe("Widest beam (default 1000)."),
-    probeMm: z.number().min(50).max(3000).optional()
-      .describe("How far from a column face the beam edges must start (default 300)."),
-    maxGapMm: z.number().min(0).max(10000).optional()
-      .describe("Longest break in a beam edge, e.g. where another beam crosses (default 1500)."),
-    minCoverage: z.number().min(0.1).max(1).optional()
-      .describe("Share of the span the edges must draw (default 0.6)."),
-    tagDistanceMm: z.number().min(0).max(10000).optional()
-      .describe("How far from a beam's face its mark may be (default 1000)."),
-  },
-  annotations: propose,
-  timeoutMs: 180000,
-});
-
-export const scanCadPiles = defineTool({
-  name: "scan_cad_piles",
-  method: "scan_cad_piles",
-  title: "Scan CAD for piles and caps",
-  description:
-    "Read piles and pile caps from a CAD drawing as an engineer would, from every layer: circles of pile size"
-    + " (200-2000 mm) and closed outlines of cap size (400 mm-20 m; closed polylines, or rectangles of loose lines),"
-    + " each weighed on evidence. Caps: + piles inside, a grid crossing inside (or a grid through it), a cap mark, a"
-    + " repeated size, a cap-like layer; − no pile inside, an outline holding whole caps (building outline, room)."
-    + " Piles: + inside a cap, a repeated diameter, a pile symbol (cross, hatch or inner circle), a pile-like layer;"
-    + " − a grid bubble (at a grid's end or holding a grid's name), alone. Sure and to-review piles and caps are"
-    + " kept; each group and cap carries its evidence. Piles are grouped by diameter (key like \"D600\") and assigned"
-    + " to the cap containing them; piles further than 300 mm from every cap belong to none. Each cap's mark (Text"
-    + " Note or DWG text, e.g. \"Đ1 (2000x2000x1200)\") gives its thickness; caps are grouped by mark, else by size"
-    + " (capGroups). Model the grids first: the region defaults to their extent. Round piles only. Changes nothing.",
-  inputSchema: {
-    cadId: elementId.describe("CAD import or link ID from list_cad_sources."),
-    viewId,
-    dwgPath: z.string().min(1).max(1024).optional()
-      .describe("Absolute path of the DWG/DXF file of an imported (not linked) CAD, for its hatches and texts. A linked CAD's own file is used by default."),
-    pileLayers: layerList("pile circles").describe("Optional: only piles on these CAD layers. Default: every layer, weighed on evidence."),
-    capLayers: layerList("pile cap outlines").describe("Optional: only caps on these CAD layers. Default: every layer, weighed on evidence."),
-    region: regionMm.optional(),
-  },
-  annotations: readOnly,
-  timeoutMs: 300000,
-});
-
-export const proposePiles = defineTool({
-  name: "propose_piles",
-  method: "propose_piles",
-  title: "Propose piles and caps from scan",
-  description:
-    "Plan piles and pile caps from a scan, without changing the model. One review item per cap: the cap (Foundation"
-    + " Slab on capLevelId), its piles (top = cap level − that cap's thickness) and lean concrete under it (withLot)."
-    + " Cap thickness per cap group (key from capGroups of the scan): capTypes entry, else capThicknessMm entry, else the"
-    + " thickness in the cap mark, else capFloorTypeId for all caps; otherwise the cap is Blocked: ask the user, never"
-    + " guess. A thickness with no type of it creates BTC-DaiMong_<h> at commit. Cap edges are squared to the grid and"
-    + " rounded to snapMm (default 5), and caps and piles are shifted so their offsets from the grids are multiples of"
-    + " snapMm. Piles join only their own cap and lean concrete. Piles in no cap get one Blocked item. Opens the review"
-    + " window and returns a planId at once; then get_plan_status and commit_plan.",
-  inputSchema: {
-    scanId: z.string().min(1).max(64).describe("scanId from scan_cad_piles."),
-    capLevelId: elementId.describe("Level at the top of the pile caps."),
-    capTypes: typeMap("Đ1")
-      .describe("Foundation Slab type per cap group key, e.g. {\"Đ1\": \"12345\", \"2000x2000\": \"12346\"}."),
-    capThicknessMm: z.record(z.string(), z.number().min(100).max(5000)).optional()
-      .describe("Cap thickness per cap group key in mm, e.g. {\"Đ1\": 1200}, when the drawing does not give it."),
-    capFloorTypeId: elementId.optional().describe("Foundation Slab type for every cap without other information."),
-    capTemplateTypeId: elementId.optional()
-      .describe("Foundation Slab type duplicated to make cap types of a new thickness. Default BTC-DaiMong_1500."),
-    withLot: z.boolean().optional().describe("Place lean concrete under caps. Default true."),
-    lotFloorTypeId: elementId.optional().describe("Foundation Slab type for lean concrete. Default BTC-BeTongLot_100."),
-    lotOffsetMm: z.number().min(0).max(5000).optional().describe("Lean concrete extends this far beyond the cap (default 50)."),
-    embedmentMm: z.number().min(0).max(5000).optional().describe("Pile embedment into the cap (default 100)."),
-    pileLengthMm: z.number().min(1000).max(150000).optional()
-      .describe("Pile length, set on the pile's Length parameter when the family has one."),
-    types: typeMap("D600"),
-    createMissingTypes: z.boolean().optional()
-      .describe("Create a pile type for each diameter without one, duplicated from the nearest type. Default false."),
-    snapMm: z.number().min(0).max(100).optional()
-      .describe("Round cap sizes and offsets from grids to this (default 5); 0 keeps the drawing's values."),
-    join: z.boolean().optional().describe("Join each pile with its cap and lean concrete (default true)."),
-  },
-  annotations: propose,
-  timeoutMs: 120000,
 });
 
 export const undoBatch = defineTool({

@@ -6,15 +6,14 @@ using Bimtech.RevitMcp.Commands.Plans;
 using Bimtech.RevitMcp.Data;
 using Bimtech.RevitMcp.Planning;
 using Bimtech.RevitMcp.Protocol;
-using Bimtech.RevitMcp.Recognition;
 using Bimtech.RevitMcp.Ui;
 using Bimtech.StructuralCore.Walls;
 
 namespace Bimtech.RevitMcp.Commands.Structural;
 
 // Walls from clean data (wall/1.0, read from the drawing through InnoCAD) instead of a CAD scan. Centrelines are from
-// the data's grid origin, which sits on the Project Base Point (checked, as for columns). Items are the same
-// create_walls items as propose_walls. Read-only: saves a plan, no Transaction.
+// the data's grid origin, which sits on the Project Base Point (checked, as for columns). Items are
+// create_walls items. Read-only: saves a plan, no Transaction.
 //   - Levels: baseLevelId / topLevelId, else the data's meta.level ("Level 2", top "next" = next level up).
 //   - Type per type name (e.g. V300): "types" entry (any Basic Wall type ID, or "new") -> the company type BTC-VachKC_<b>
 //     of exactly that thickness -> BTC-VachKC_<b> duplicated at commit from templateTypeId or the nearest type (company

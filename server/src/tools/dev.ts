@@ -1,7 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
-import { defineTool, readOnly, type RevitTool } from "./define.js";
-import { elementId } from "./schemas.js";
+import { defineTool, type RevitTool } from "./define.js";
 
 // Developer-only tools, backed by Bimtech.RevitMcp.DevTools.dll (devtools/). The server registers them only
 // when BIMTECH_DEV=1, and the add-in only knows them when that DLL is installed next to it.
@@ -82,92 +81,14 @@ export const commandSet = defineTool({
     overwrite: z.boolean().optional().describe("save: replace an existing script."),
     count: z.number().int().min(1).max(500).optional().describe("history: how many runs (default 30)."),
   },
-  // Never touches the model; save only writes files in the repository (like export_cad_case writes cases/).
+  // Never touches the model; save only writes files in the repository.
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false },
   timeoutMs: 60000,
   toParams: (input) => ({ ...input, commandSetRoot, historyFile }),
 });
 
-// cases/ at the repository root (gitignored); BIMTECH_CASES_DIR overrides it.
-export const caseRoot = process.env.BIMTECH_CASES_DIR ?? fileURLToPath(new URL("../../../cases/", import.meta.url));
-
-const cadId = elementId.describe("CAD import or link ID from list_cad_sources.");
-const viewId = elementId.optional()
-  .describe("Plan view showing the CAD. Defaults to the CAD's own view if it is view-specific, else the active view.");
-
-export const exportCadCase = defineTool({
-  name: "export_cad_case",
-  method: "export_cad_case",
-  title: "Export a CAD case (developer)",
-  description:
-    "Developer tool. Save one CAD import as plain data (lines, arcs, circles, polylines with layer, line pattern and"
-    + " color; Text Notes of the view) to cases/<caseId>/case.json on this machine, for developing and"
-    + " regression-testing recognition rules outside Revit. With includeTruth (default), the grids already in the"
-    + " model are saved as the truth: export after the user built and approved the grids of this drawing. For the level"
-    + " (levelId, else the view's level), the columns and walls reaching it are saved as beam supports and its beams as"
-    + " the beam truth, so beam recognition replays on the case: export a beam plan after its beams were built and"
-    + " checked (missing ones added, wrong ones fixed). The DWG file itself is also read from disk (a linked CAD's own"
-    + " file, or dwgPath for an imported one) for its hatches and texts, which Revit does not expose; they are added"
-    + " only when the file, placed by matching its lines with the CAD's lines in Revit, reproduces at least 70% of"
-    + " them. The result's dwg part reports the placement, match rate and hatches per layer and pattern. A large DWG"
-    + " takes about a minute to read.",
-  inputSchema: {
-    cadId,
-    viewId,
-    levelId: elementId.optional().describe("Level whose supports and beams are saved. Default: the plan view's level."),
-    notes: z.string().max(2000).optional().describe("Free notes about the drawing, e.g. its source or quirks."),
-    includeTruth: z.boolean().optional().describe("Save the model's grids as truth (default true)."),
-    maxEntities: z.number().int().min(1).max(2000000).optional().describe("Stop after this many entities (default 300000)."),
-    dwgPath: z.string().min(1).max(1024).optional()
-      .describe("Absolute path of the DWG/DXF file of an imported (not linked) CAD. A linked CAD's own file is used by default."),
-    readDwg: z.boolean().optional().describe("Read the DWG file for hatches and texts (default true)."),
-  },
-  annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false },
-  timeoutMs: 300000,
-  toParams: (input) => ({ ...input, caseRoot }),
-});
-
-export const runRecognition = defineTool({
-  name: "run_recognition",
-  method: "run_recognition",
-  title: "Run recognition on a CAD (developer)",
-  description:
-    "Developer tool. Run the grid recognition rules on one CAD import: which graphics style looks like grid lines"
-    + " (line pattern first, then grid bubbles, then layer name) with the evidence per style, the grids found with"
-    + " names read from their bubbles, and warnings. If the model already has grids, they are compared as the truth"
-    + " (matched, wrong names, missing, extra).",
-  inputSchema: {
-    cadId,
-    viewId,
-    compareWithModel: z.boolean().optional().describe("Compare with the model's grids (default true)."),
-  },
-  annotations: readOnly,
-  timeoutMs: 120000,
-});
-
-export const analyzeCad = defineTool({
-  name: "analyze_cad",
-  method: "analyze_cad",
-  title: "Analyze a CAD drawing (developer)",
-  description:
-    "Developer tool. Fingerprint one CAD import so the whole drawing fits in one reply: extent, totals, and per layer"
-    + " the line patterns and colors, line counts and lengths, share of horizontal/vertical lines, circle diameters,"
-    + " rectangle sizes (\"300x500\"), and widths of parallel line pairs (beams, walls); the most frequent texts; and"
-    + " the best grid candidate. Use it to propose which layer holds piles, caps, columns, beams, walls or grids,"
-    + " then confirm with the user.",
-  inputSchema: {
-    cadId,
-    viewId,
-    maxLayers: z.number().int().min(1).max(500).optional().describe("Layers to return, busiest first (default 60)."),
-  },
-  annotations: readOnly,
-  timeoutMs: 120000,
-});
 
 export const devTools: readonly RevitTool[] = [
   sendCode,
   commandSet,
-  exportCadCase,
-  runRecognition,
-  analyzeCad,
 ];

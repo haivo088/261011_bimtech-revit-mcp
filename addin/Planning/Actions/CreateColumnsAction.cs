@@ -5,7 +5,7 @@ using Bimtech.StructuralCore.Columns;
 
 namespace Bimtech.RevitMcp.Planning.Actions;
 
-// Writes the items of propose_columns: one column group between two levels.
+// Writes the items of propose_columns_from_data: one column group between two levels.
 //   { "baseLevelId": "..", "topLevelId": "..", "typeId": "..." | null, "templateFamilyId": "..." | null,
 //     "sizeAMm": 300, "sizeBMm": 500, "mark": "C1" | null, "shape": "rect" | "round" | null, "diameterMm": 1300 | null,
 //     "columns": [{ "x": .., "y": .., "angleDeg": 0, "lengthMm": 500, "widthMm": 300, "name": "C2" | null }] }   (mm)

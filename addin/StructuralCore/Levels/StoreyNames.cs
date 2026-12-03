@@ -3,7 +3,7 @@ using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace Bimtech.RevitMcp.Recognition;
+namespace Bimtech.StructuralCore.Levels;
 
 // What a DWG file name says about its storey, e.g. "KC-03 MB TANG 2 (+3.600).dwg" → "Tầng 2" at 3600 mm.
 // Name and elevation are null when the file name does not say; nothing is invented.

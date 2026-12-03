@@ -109,7 +109,7 @@ Sửa phần tử **đã có** cũng đi qua khung này, không cần `send_code
 }
 ```
 
-- `confidence` (0..1) và `tier`, trên **một thang tin cậy chung** (`addin/Recognition/Evidence.cs`):
+- `confidence` (0..1) và `tier`, trên **một thang tin cậy chung** (`PlanConfidence`; bộ nhận diện CAD trong Revit đã bỏ 12/2026, dữ liệu sạch đưa phần chưa chắc vào nhóm `-xem`):
   - Mỗi ứng viên (cột, vách, cọc, đài, dầm) **bắt đầu từ 50%**: chưa có bằng chứng nào thuận hay nghịch.
   - Bằng chứng cộng trừ theo trọng số: quan hệ kết cấu mạnh ±20% (giao trục, cọc trong đài, gối bên dưới, hatch, dầm tựa hai đầu), bằng chứng phụ ±10% (kích thước lặp, ký hiệu, chia đều nhịp, nét khuất), tên layer ±5% (chỉ là gợi ý). Lý do ghi dạng `+20% ở giao trục`.
   - **Loại trừ là phủ quyết**, không phải điểm trừ (`loại trừ: …`): mảnh vách bị cửa cắt, ký hiệu lỗ mở sàn, đài bao lấy đài khác, dầm phụ to hơn dầm gối bị giữ tối đa **40%** (luôn phải xem); đường bao cột vẽ trong đài và dải tường mảnh bị giữ ở 10% (bỏ). Vòng tròn đầu trục −60%.

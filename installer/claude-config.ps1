@@ -19,7 +19,7 @@ param(
     [string]$Server,
     # One config file to change instead of the ones found (used by the test install).
     [string]$Config,
-    # Developer install: turns the developer tools on (BIMTECH_DEV=1) with their command sets, CAD cases and code run
+    # Developer install: turns the developer tools on (BIMTECH_DEV=1) with their command sets and code run
     # history in this folder instead of the repository's.
     [string]$DataDir
 )
@@ -74,7 +74,6 @@ try {
             if ($DataDir) {
                 $variables.BIMTECH_DEV = "1"
                 $variables.BIMTECH_COMMANDSETS_DIR = Join-Path $DataDir "commandsets"
-                $variables.BIMTECH_CASES_DIR = Join-Path $DataDir "cases"
                 $variables.BIMTECH_CODE_HISTORY = Join-Path $DataDir "logs\code-runs.jsonl"
             }
             $entry = [pscustomobject]@{ command = $Node; args = @($Server); env = [pscustomobject]$variables }

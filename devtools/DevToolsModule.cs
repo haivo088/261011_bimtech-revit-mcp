@@ -11,9 +11,6 @@ public sealed class DevToolsModule : IDevToolsModule
     [
         new SendCodeCommand(host),
         new CommandSetCommand(),
-        new ExportCadCaseCommand(),
-        new RunRecognitionCommand(),
-        new AnalyzeCadCommand(),
     ];
 
     public IEnumerable<IPlanAction> CreateActions() => [new RunCodeAction()];

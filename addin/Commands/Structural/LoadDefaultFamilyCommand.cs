@@ -73,7 +73,7 @@ public sealed class LoadDefaultFamilyCommand : IRevitCommand
                 : null,
             createdSlabTypes = newSlabTypes.Select(type => type.Name).ToList(),
             batchId,
-            next = "Use familyId as templateFamilyId in propose_columns/propose_beams, or as templateRoundFamilyId in"
+            next = "Use familyId as templateFamilyId in propose_columns_from_data/propose_beams_from_data, or as templateRoundFamilyId in"
                 + " propose_columns_from_data for round columns (pile types are created from the nearest pile type).",
         };
     }

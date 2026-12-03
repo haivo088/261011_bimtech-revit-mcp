@@ -3,8 +3,7 @@ using Autodesk.Revit.DB.Structure;
 
 namespace Bimtech.StructuralCore.Beams;
 
-/// <summary>Ghi dầm cho action create_beams (propose_beams): Type đúng b×h, đặt 1 dầm, chống trùng dầm đã có.
-/// Nhận diện dầm nằm ở addin/Recognition (BeamRecognizer), không ở đây.</summary>
+/// <summary>Ghi dầm cho action create_beams (propose_beams_from_data): Type đúng b×h, đặt 1 dầm, chống trùng dầm đã có.</summary>
 internal static class BeamPlacer
 {
     private const double DuplicatePositionToleranceMm = 10.0;

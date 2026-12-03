@@ -6,7 +6,6 @@ using Bimtech.RevitMcp.Commands.Common;
 using Bimtech.RevitMcp.Commands.Plans;
 using Bimtech.RevitMcp.Planning;
 using Bimtech.RevitMcp.Protocol;
-using Bimtech.RevitMcp.Recognition;
 using Bimtech.RevitMcp.Ui;
 using Bimtech.StructuralCore.Levels;
 
@@ -16,7 +15,7 @@ namespace Bimtech.RevitMcp.Commands.Structural;
 // another name at that elevation), its structural plan "KC - <name>" and imports or links that storey's CAD at the
 // origin. Levels nobody uses (template leftovers) get a delete item that starts rejected. Read-only: it checks every
 // storey with LevelSetup.Preview and saves a plan, but never opens a Transaction.
-// Grids come later from propose_grids, because they are read from CAD that must already be in the model.
+// Grids come later from propose_grids_from_data (grid data read from the CAD outside Revit).
 public sealed class ProposeLevelsCommand(PlanService plans, ReviewWindowHost review, ModelChangeTracker changes) : IRevitCommand
 {
     public string Method => "propose_levels";
@@ -75,7 +74,7 @@ public sealed class ProposeLevelsCommand(PlanService plans, ReviewWindowHost rev
             .OfType<Level>().Select(level => level.Id).ToHashSet();
         var unused = p.GetBool("proposeLevelCleanup", true) ? LevelSetup.FindUnused(document, keep) : [];
         items.AddRange(unused.Select((level, index) => DeleteItem(level, index)));
-        // Grids come later from propose_grids; when the model has them already, the new levels are fitted to them.
+        // Grids come later from propose_grids_from_data; when the model has them already, the new levels are fitted to them.
         var (gridMargin, levelMargin) = DatumExtentsItem.ReadMargins(p);
         var grids = new FilteredElementCollector(document).OfClass(typeof(Grid)).GetElementCount();
         var requested = rows.Select(row => row.LevelName.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -115,7 +114,7 @@ public sealed class ProposeLevelsCommand(PlanService plans, ReviewWindowHost rev
             note = "Nothing was changed in the model. The review window is open in Revit; ask the user to review there "
                 + "and say when they are done, then call get_plan_status and commit_plan. Items that delete unused levels "
                 + "start rejected; the user approves them only to delete. After the commit, check each item's cadWarning "
-                + "(wrong DWG unit), then call list_cad_sources and propose_grids to build grids and align every storey's CAD.",
+                + "(wrong DWG unit), then build grids with propose_grids_from_data.",
         };
     }
 

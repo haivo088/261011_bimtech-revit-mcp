@@ -4,7 +4,7 @@ using Bimtech.RevitMcp.Planning;
 
 namespace Bimtech.RevitMcp.Data;
 
-// Turns grid/1.0 data into create_grid review items (same params as propose_grids, so CreateGridAction, the review
+// Turns grid/1.0 data into create_grid review items (so CreateGridAction, the review
 // window preview and commit_plan work unchanged). No Revit types: the command passes the base point and the grid
 // names already in the model.
 public static class GridDataPlanner

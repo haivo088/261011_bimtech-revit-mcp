@@ -1,7 +1,7 @@
-using Bimtech.RevitMcp.Recognition;
+using Bimtech.StructuralCore.Levels;
 using Xunit;
 
-namespace Bimtech.RevitMcp.Recognition.Tests;
+namespace Bimtech.RevitMcp.Planning.Tests;
 
 public sealed class StoreyNamesTests
 {

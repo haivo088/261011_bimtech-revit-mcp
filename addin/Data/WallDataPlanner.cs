@@ -11,7 +11,7 @@ public sealed record WallTypeChoice(string? TypeId, string? TemplateTypeId, bool
     public bool CreatesType => TypeId is null && Problem is null;
 }
 
-// Turns wall/1.0 data into create_walls review items (same params as propose_walls, so CreateWallsAction, the preview
+// Turns wall/1.0 data into create_walls review items (so CreateWallsAction, the preview
 // and commit_plan work unchanged): one item per wall type; walls flagged by the extraction (slivers, odd thickness,
 // overlap with a column) go to their own item that the reviewer decides. No Revit types.
 public static class WallDataPlanner

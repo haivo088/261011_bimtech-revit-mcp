@@ -11,8 +11,8 @@ using Bimtech.RevitMcp.Ui;
 namespace Bimtech.RevitMcp.Commands.Structural;
 
 // Grids from clean data (grid/1.0) instead of a CAD import: no CAD in the model, no recognition, no alignment.
-// The data's origin (e.g. A-1) sits on the Project Base Point. Items are the same create_grid items as
-// propose_grids, so the review window, preview and commit_plan are shared. Read-only: saves a plan, no Transaction.
+// The data's origin (e.g. A-1) sits on the Project Base Point. Items are create_grid items,
+// so the review window, preview and commit_plan are shared. Read-only: saves a plan, no Transaction.
 public sealed class ProposeGridsFromDataCommand(PlanService plans, ReviewWindowHost review, ModelChangeTracker changes) : IRevitCommand
 {
     public string Method => "propose_grids_from_data";

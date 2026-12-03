@@ -1,5 +1,4 @@
 using Autodesk.Revit.DB;
-using Bimtech.RevitMcp.Recognition;
 using View = Autodesk.Revit.DB.View;
 
 namespace Bimtech.StructuralCore.Walls;

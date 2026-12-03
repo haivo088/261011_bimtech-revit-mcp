@@ -9,9 +9,8 @@ import { getElementParameters, getElements, getSelectedElements, proposeChangeTy
 import { proposeSetParameters } from "./parameters.js";
 import { cancelPlan, commitPlan, getPlan, getPlanStatus, openPlanReview } from "./plans.js";
 import {
-  listCadSources, loadDefaultFamily, proposeBeams, proposeColumns, proposeFloors, proposeGrids, proposeGridsFromData, proposeColumnsFromData, proposeWallsFromData, proposeBeamsFromData, proposeFloorsFromData, proposePilesFromData, proposeLevels,
-  proposePiles, proposeWalls, suggestLevelsFromFolder,
-  scanCadColumns, scanCadPiles, scanCadWalls, undoBatch,
+  loadDefaultFamily, proposeFloors, proposeGridsFromData, proposeColumnsFromData, proposeWallsFromData, proposeBeamsFromData,
+  proposeFloorsFromData, proposePilesFromData, proposeLevels, suggestLevelsFromFolder, undoBatch,
 } from "./structural.js";
 import { registerWaitForPlan, waitForPlanName } from "./wait.js";
 
@@ -32,25 +31,16 @@ export const allTools: readonly RevitTool[] = [
   getSelectedElements,
   getElementParameters,
   proposeChangeType,
-  listCadSources,
   suggestLevelsFromFolder,
   proposeLevels,
-  proposeGrids,
   proposeGridsFromData,
   proposeColumnsFromData,
   proposeWallsFromData,
   proposeBeamsFromData,
   proposeFloorsFromData,
   proposePilesFromData,
-  scanCadWalls,
-  proposeWalls,
   proposeFloors,
   loadDefaultFamily,
-  scanCadColumns,
-  proposeColumns,
-  proposeBeams,
-  scanCadPiles,
-  proposePiles,
   undoBatch,
 ];
 

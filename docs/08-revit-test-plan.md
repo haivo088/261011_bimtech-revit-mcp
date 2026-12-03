@@ -14,15 +14,12 @@ Khi ít thời gian, đi đúng con đường này; các mục "Thử thêm" và
 | --- | --- | --- | --- |
 | 1 | Cài bản mới, sửa cấu hình theo lời nhắc của script, `ping_revit` | 0, 1 | 10' |
 | 2 | Một tầng có CAD + một tầng trên, chỉ mục chính | 2 | 10' |
-| 3 | Trục từ CAD tầng 1 | 3 | 10' |
-| 4 | Cột tầng 1 | 5 | 15' |
-| 4b | Vách tầng 1 từ hatch (tầng có lõi thang) | 6 | 15' |
-| 5 | Dầm chính tầng 2 | 7 | 15' |
+| 3 | Trục, cột từ dữ liệu sạch (`*_grid.json`, `*_column.json`) | 3b, 3c | 20' |
+| 4 | Vách từ dữ liệu sạch | 3d | 10' |
+| 5 | Dầm từ dữ liệu sạch | 3f | 15' |
 | 6 | `send_code` đọc, rồi một lần ghi nhỏ | 10 | 10' |
-| 7 | `export_cad_case` cho CAD tầng 1 và tầng 2, tầng 2 sau khi đã sửa tay dầm sai/thiếu (để sửa thuật toán ngoài Revit) | 10 | 5' |
-| 8 | `export_cad_case` đọc **file DWG** của một mặt bằng có **lõi thang** (hatch cho vách) | 10 | 5' |
 
-Điều cần ghi lại nhất: **chỗ nào nhận sai và vì sao** (nét vẽ, layer, chữ trong DWG hay Text Note), thời gian chạy, và nguyên văn mọi lỗi.
+Điều cần ghi lại nhất: **mục nào bị chặn hay dựng sai và vì sao**, thời gian chạy, và nguyên văn mọi lỗi.
 
 ## 0. Chuẩn bị
 
@@ -35,7 +32,7 @@ Khi ít thời gian, đi đúng con đường này; các mục "Thử thêm" và
 
 > Dùng ping_revit.
 
-Đạt khi: `status: ok`, `revitVersion: 2025`, `bridgeVersion`, danh sách `commands` có `propose_levels`, `propose_columns`, `propose_beams`, `propose_walls`, `propose_floors`; `devTools: loaded` nếu đã cài `-Dev`. Nếu `devTools` là `failed to load: ...`: chép nguyên văn, cài lại bằng `install.ps1 -Dev` (không `-NoBuild`).
+Đạt khi: `status: ok`, `revitVersion: 2025`, `bridgeVersion`, danh sách `commands` có `propose_levels`, `propose_columns_from_data`, `propose_beams_from_data`, `propose_walls_from_data`, `propose_floors`; `devTools: loaded` nếu đã cài `-Dev`. Nếu `devTools` là `failed to load: ...`: chép nguyên văn, cài lại bằng `install.ps1 -Dev` (không `-NoBuild`).
 
 ## 2. Tầng: `propose_levels`
 
@@ -67,21 +64,7 @@ Thử các nâng cấp:
 
 Kết quả này quyết định mốc cao độ cho bản nâng cấp U2 (nhập theo ±0.000 của Project Base Point).
 
-## 3. Trục: `propose_grids`
-
-> Dùng list_cad_sources. Rồi propose_grids với cadId là CAD tầng 1, alignCadIds là CAD các tầng còn lại.
-
-Đạt khi:
-- Cửa sổ duyệt có mục `M1`, `M2`... (dời CAD) và `G-1`, `G-2`..., `G-A`... (mỗi trục một mục), mô tả `Trục B (ngang): y = 6000 mm từ gốc, nhịp 6000`.
-- Tên trục: CAD import thì thêm `dwgPath` (CAD link tự tìm file) → tên đọc từ chữ trong vòng tròn đầu trục của file DWG, kể cả vòng tròn vẽ bằng ellipse, nằm trong block, hay cách xa đầu trục có đường dẫn. Kết quả có `dwg.attached: true`. Thiếu `dwgPath` thì 1, 2, 3... / A, B, C... kèm ghi chú "tên tự đánh".
-- Đường trên layer trục mà không có vòng tròn (mép sàn, console) thành `A'`, `B'`... trong `extraLines`, trạng thái **Bỏ** sẵn; giao trục 1-A là trục **có tên** đầu tiên, không phải đường phụ.
-- Nhịp vẽ lệch (5998,7) có ghi chú `Nhịp đo 5998.7 mm → 6000 mm`; sau commit đo bằng Dimension trong Revit ra đúng số tròn.
-- Mỗi mục dời CAD tầng khác ghi **"Căn theo trục của chính CAD này"**. Thử với hai file tầng vẽ ở hai chỗ khác nhau trong DWG: cả hai vẫn nằm khớp trục sau commit. Mục nào ghi "Dời theo vector của CAD gốc" thì kiểm tra kỹ CAD đó.
-- Sau commit: giao điểm trục đầu tiên hai phương trùng Project Base Point; trục và CAD đã **ghim**.
-- Gọi lại `propose_grids` → mọi trục bị blocked vì trùng tên, không có mục dời CAD.
-- Mục cuối `X1` "Căn phạm vi": sau commit, mở các mặt đứng → mọi trục chạy từ level thấp nhất −1000 tới level cao nhất +1000, mọi level dài quá trục biên 2000 mm (chỉnh bằng `gridMarginMm` / `levelMarginMm`). Thêm tầng bằng `propose_levels` khi đã có trục → kế hoạch cũng có `X1`, trục tự cao thêm tới tầng mới.
-- Bản vẽ có layer trục tên lạ: nếu tự nhận sai thì gọi lại với `gridLayer`. Ghi lại style được chọn và điểm (`styleScores`) để bổ sung quy tắc.
-- Bản vẽ có trục xiên: kết quả có cảnh báo "đường dài xiên".
+## 3. Dựng từ dữ liệu sạch
 
 ### 3b. Trục từ dữ liệu: `propose_grids_from_data`
 
@@ -159,85 +142,9 @@ Trước đó: trục đã dựng (gốc A-1 trùng Project Base Point), `load_d
 - Sau commit: đỉnh cọc = đáy đài + 100 (−3050 / −4000 ở lõi / −2050 ở đài góc), mũi cọc = đỉnh − 30000; lót dày 100 dưới mỗi đài, rộng hơn đài 100 mỗi phía; Mark đài = tên đài, Mark cọc = P1…, Comments cọc = KN1/KN2/KN3; cọc join với đài và lót của nó.
 - Gọi lại → đài, lót, cọc đã có bị bỏ qua lúc ghi.
 
-## 4. Cọc và đài: `scan_cad_piles` / `propose_piles`
-
-Cọc và đài giờ **không cần chọn layer**: đọc mọi layer và cân bằng chứng (xem [05](05-cad-to-structure.md)). Dựng trục trước.
-
-> Quét cọc và đài từ CAD móng bằng scan_cad_piles (CAD import thì thêm dwgPath "<đường dẫn .dwg>"). Cho mình xem cọc, đài và bằng chứng, rồi propose_piles với capLevelId là Tầng 1 (hoặc level đỉnh đài).
-
-Đạt khi:
-- Gọi **một lần**, không hỏi layer. `sureCaps` và `surePiles` đúng số đài, số cọc của bản vẽ. Ghi lại: đài/cọc nào **sót**, hình nào **thừa**, cái gì nằm ở diện xem lại.
-- **Vòng tròn đầu trục** không thành cọc (nằm trong `droppedPiles` với lý do "vòng tròn đầu trục"). Khung nhà, ô phòng lớn không thành đài.
-- `capGroups`: mỗi nhóm có ký hiệu (`Đ1`) và `thicknessMm` nếu bản vẽ ghi (Text Note hoặc chữ DWG), kèm `evidence`. Nhóm thiếu chiều dày thì Claude **hỏi bạn**, không tự chọn.
-- Bản vẽ đài vẽ bằng line rời (đã explode): vẫn ra đủ đài chữ nhật.
-- Cửa sổ duyệt: mỗi mục đài có dòng "Vì sao: …"; đài chưa chắc ghi "Bằng chứng chưa đủ".
-- Cửa sổ duyệt: mỗi đài một mục `C1`, `C2`..., mô tả như `Đài Đ1 2000x2000 · BTC-DaiMong_1200 · cọc 4×D600 · lót`; đài thiếu chiều dày bị chặn với lý do. Cọc lạc ngoài đài nằm trong mục `P-NOCAP` (bị chặn).
-- Sau commit: đài đúng chiều dày theo từng loại; đỉnh cọc = đáy đài của **chính đài đó**; cạnh đài là số tròn 5 mm; khoảng cách tâm cọc và tâm đài tới trục là bội 5 mm (đo bằng Dimension).
-- Có lớp lót; cọc join với đài và lớp lót của nó; join của các đài khác có sẵn trong model **không bị đổi**.
-- Với `pileLengthMm`: cọc đúng chiều dài, hoặc có cảnh báo nếu family không có tham số chiều dài. Ghi lại **gốc chèn** của family `BTC-CocTron_BeTong`: đỉnh cọc có trùng đáy đài không.
-- Gọi lại `propose_piles` cùng scan → đài đã dựng nằm trong `alreadyModeledCaps`.
-
-## 5. Cột: `scan_cad_columns` / `propose_columns`
-
-Cột giờ **không cần chọn layer**: đọc mọi layer và cân bằng chứng (xem [05](05-cad-to-structure.md)). Dựng trục trước.
-
-> Quét cột từ CAD tầng 1 bằng scan_cad_columns (CAD import thì thêm dwgPath "<đường dẫn .dwg>"). Cho mình xem các nhóm và bằng chứng, rồi propose_columns từ Tầng 1 lên Tầng 2.
-
-Đạt khi:
-- Gọi **một lần**, không hỏi layer. `dwg.attached: true`, `read.hatches` > 0. Ghi lại `read.hatchesWithoutOutline` (hatch không trùng đường bao: hatch của block lật và xoay bị ACadSharp đặt sai, xem mục "còn lại").
-- Nhóm chắc chắn đúng các cột của bản vẽ, mỗi nhóm có `evidence` hợp lý (giao trục, hatch, lặp kích thước). Ghi lại: cột nào **sót**, hình nào **thừa** (mảnh vách, ô ký hiệu), nhóm `-maybe` có gì. Các mảnh vách lõi bị cửa cắt phải nằm ở `-maybe` hoặc bị bỏ, không ở nhóm chắc chắn.
-- Nhóm theo ký hiệu (`C1`, `C2`) nếu có ký hiệu (Text Note hoặc chữ trong DWG), không thì theo `300x500` (cạnh nhỏ trước). Nhóm có ký hiệu ghi kích thước khác hình vẽ thì có `tagSizeMismatch`.
-- Cửa sổ duyệt: nhóm chắc chắn, ở giao trục, Type có sẵn thì **Tự duyệt**; nhóm `-maybe` ghi "Bằng chứng chưa đủ" và ở trạng thái Chờ; mỗi mục có dòng "Vì sao: …".
-- Cửa sổ duyệt: mỗi nhóm một mục, mô tả như `C1 · 300x500 · 12 cột · Type 300x500 (BTC-CotCN_BeTong) · tại A-1, A-2…`.
-- Sau commit: cột đúng tâm, khoảng cách tới trục là bội 5 mm (đo bằng Dimension); cột vẽ lệch nhẹ được đặt thẳng theo trục; **cột chữ nhật đúng hướng b/h** (không bị xoay 90°); tham số Mark có ký hiệu.
-- **Giao trục:** cột vẽ lệch vài mm so với tâm giao trục được đặt đúng tâm; cột biên có mép vẽ gần trục được đặt mép trùng trục. So `tại A-1…` với tham số **Column Location Mark** của Revit. `emptyCrossings` liệt kê đúng các giao trục không có cột. Ghi lại cột nào bị nắn sai (ví dụ cột cố ý lệch 10 mm).
-- Đặt sẵn một cột của **family khác** ở một vị trí rồi propose: vị trí đó bị bỏ qua (không thành cột chồng cột).
-- Layer cột rất nhiều hatch: quét xong nhanh, không timeout.
-- Kiểm chứng tên tham số tiết diện của family `BTC-CotCN_BeTong` đúng là `b`/`h`.
-
-## 6. Vách: `scan_cad_walls` / `propose_walls`
-
-Vách dựng trước dầm: `propose_beams` dùng vách trong model làm gối tựa.
-
-Vách giờ đọc từ **hatch của file DWG** (xem [05](05-cad-to-structure.md)), nên làm sau trục và cột của tầng đó. Chọn tầng có **lõi thang**.
-
-> Quét vách CAD tầng 1 bằng scan_cad_walls (CAD import thì thêm dwgPath "<đường dẫn .dwg>"). Cho mình xem các nhóm và bằng chứng, rồi propose_walls từ Tầng 1 lên Tầng 2.
-
-Đạt khi:
-- Kết quả quét có `dwg.matchRate` gần 1, `regionFrom: "grids"`, `model.columns` > 0, và `columnPatternsFrom` là "hatches inside the modeled columns".
-- Nhóm `w200`, `w300`… đúng các bề dày vách của bản vẽ; mỗi nhóm có `evidence` hợp lý. Ghi lại: vách nào **sót** (có hatch mà không ra), vách nào **thừa** (tường xây, cột bị nhận nhầm), nhóm `-maybe` có gì.
-- Cửa sổ duyệt: mỗi nhóm một mục kèm dòng "Vì sao: …" và "Trên trục: …".
-- Sau commit: vách đúng tim, đúng bề dày, góc chữ L/T nối đúng; Type `BTC-VachKC_<b>` được tạo khi thiếu.
-- Gọi lại `scan_cad_walls` lần hai: `dwg.cached: true`, nhanh hơn hẳn. Gọi lại `propose_walls` cùng scan → `alreadyModeledGroups`, không tạo vách đôi.
-- Ghi lại thời gian lần quét đầu (`dwg.readSeconds`).
-
-## 7. Dầm chính: `propose_beams`
-
-> Cột tầng 1 đã dựng (phần 5). Đề xuất dầm chính Tầng 2 từ CAD tầng 2 bằng propose_beams.
-
-Đạt khi:
-- Chạy xong nhanh trên bản vẽ thật (không timeout), dù không chọn layer.
-- Mỗi nhịp giữa hai cột liền nhau có dầm; dầm đặt **từ tim cột tới tim cột**; giao trục không có cột thì dầm chạy liền qua, không bị chia.
-- Dầm biên lệch trục (mép ngoài bằng mặt cột) đúng vị trí; tim dầm cách trục là bội 5 mm hoặc đúng 0 / mép trùng trục.
-- Mục duyệt ghi nhịp kiểu `A-1 → A-2 (trục A)`; ký hiệu dầm (Text Note) gán đúng dầm cùng phương, lan sang các nhịp thẳng hàng; Mark có ký hiệu.
-- `report.dangling` liệt kê dầm phụ/console (dựng ở bước 7b); `report.unusedMarks` liệt kê ký hiệu không gán được. Ghi lại dầm chính nào bị sót và vì sao (nét vẽ, khoảng đứt, layer).
-- Nhóm không có h (không có ký hiệu kích thước) bị chặn và Claude hỏi chiều cao.
-- **Kiểm chứng**: CAD import có Text Note không, hay chữ nằm trong DWG (Revit không đọc được) — khi đó dầm không có ký hiệu.
-- Kiểm chứng tên tham số tiết diện của family `BTC-DamCN_BeTong` đúng là `b`/`h`; dầm Revit tự cắt tại mặt cột khi join.
-
-### 7b. Dầm phụ: `propose_beams secondary=true`
-
-> Dầm chính Tầng 2 đã commit (đúng b×h theo ký hiệu). Đề xuất dầm phụ Tầng 2 bằng propose_beams với secondary=true.
-
-Đạt khi:
-- `report.supports.beams` bằng số dầm chính đã dựng; `report.secondaryBeams` có số dầm phụ tìm được và số chắc chắn.
-- Các dải dầm phụ giữa ô (ví dụ `D2-X15 (220x600)` ở giữa nhịp) ra đủ, **đầu dầm ở tim dầm chính**, không trùng dầm chính đã có.
-- Mỗi mục có dòng "Vì sao"; dầm phụ chia đôi nhịp dầm chính có "+1 chia đều nhịp dầm gối". Ghi lại: dầm phụ nào **sót**, đoạn nào **thừa** (tường xây, nét mép sàn), dầm nào bị "−3 to hơn dầm gối" (thường do dầm chính dựng sai kích thước).
-- Sau commit: Revit nối dầm phụ vào dầm chính (join), đỉnh dầm phụ bằng đỉnh dầm chính.
-
 ## 8. Sàn: `propose_floors`
 
-Cần có dầm (phần 7) hoặc vách trên tầng đó.
+Cần có dầm (phần 3f) hoặc vách trên tầng đó.
 
 > Dùng propose_floors cho Tầng 2.
 
@@ -252,7 +159,7 @@ Cần có dầm (phần 7) hoặc vách trên tầng đó.
 - Tắt chỉ đọc. Propose một kế hoạch, duyệt, **sửa tay** model (dời một phần tử), rồi commit → báo kế hoạch cũ (`-32022`), không ghi gì.
 - Đóng cửa sổ duyệt giữa chừng → `open_plan_review` mở lại, các mục đã duyệt vẫn còn.
 
-## 10. Bộ dev: `send_code`, `command_set` và case
+## 10. Bộ dev: `send_code` và `command_set`
 
 Cần cài `-Dev` và `BIMTECH_DEV=1` (phần 0).
 
@@ -277,19 +184,6 @@ Cần cài `-Dev` và `BIMTECH_DEV=1` (phần 0).
 > Lưu đoạn code vừa rồi thành command set "checks/set-comments" với tham số text (string) và count (number), rồi chạy lại nó bằng send_code với text "ok".
 
 Đạt khi: có file `commandsets/checks/set-comments.cs` và `.json` trong repo; `command_set list` thấy script; chạy bằng `script` + `args` đi qua cửa sổ duyệt như trên; `command_set history` liệt kê các lần chạy (file `logs/code-runs.jsonl`). Không muốn giữ thì xoá thư mục `commandsets/checks`.
-
-**Nhận diện và case** — làm theo [07 — Hướng dẫn từng bước](07-dev-tools.md#hướng-dẫn-từng-bước-cho-lần-thử-đầu-tiên). Câu hỏi quan trọng nhất:
-
-1. Linetype được Revit giữ theo từng đối tượng, hay chỉ theo layer?
-2. Tên trong vòng tròn đầu trục, ký hiệu cột, ký hiệu dầm có đọc được (Text Note) không?
-
-Kết thúc bằng `export_cad_case` cho CAD tầng 1 (có trục đã dựng đúng) và CAD tầng 2 với `levelId` Tầng 2. Với tầng 2: **trước khi xuất, sửa tay cho dầm trong model đúng** (thêm dầm bị sót, xoá dầm thừa), vì dầm trong model được lưu làm đáp án. Kết quả có số cột, vách và `truthBeams`; `dotnet test` sẽ chỉ ra dầm nào thuật toán còn sót hoặc thừa.
-
-**Đọc thẳng file DWG (hatch, chữ).** Revit không cho đọc hatch và chữ trong DWG, và explode trong Revit đôi khi làm mất hatch; nên add-in đọc chính file DWG trên ổ đĩa. Chọn một mặt bằng **có lõi thang** (vách được hatch):
-
-> Dùng export_cad_case với CAD <tên>, notes "lõi thang, thử đọc hatch". (CAD import, không phải link: thêm dwgPath "<đường dẫn đầy đủ tới file .dwg>".)
-
-Đạt khi phần `dwg` trong kết quả có `attached: true`, `matchRate` gần 1 (≥ 0,7), `placement` hợp lý (`scale` 1, `rotationDeg` bằng góc xoay CAD trong Revit), và `hatchesByLayer` có các layer/mẫu hatch của vách và cột. Ghi lại: CAD là **link hay import**, `readSeconds`, `matchRate`, và nguyên văn `problem` nếu có. Nếu không khớp, ghi thêm CAD được đặt thế nào khi nhập (Origin to Origin / Center to Center / xoay, đơn vị nhập).
 
 ## Ghi kết quả
 

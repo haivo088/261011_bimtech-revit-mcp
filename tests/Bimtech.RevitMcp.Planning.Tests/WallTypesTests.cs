@@ -1,8 +1,8 @@
-using Bimtech.RevitMcp.Recognition;
+using Bimtech.StructuralCore.Walls;
 using Xunit;
-using Candidate = Bimtech.RevitMcp.Recognition.WallTypes.Candidate;
+using Candidate = Bimtech.StructuralCore.Walls.WallTypes.Candidate;
 
-namespace Bimtech.RevitMcp.Recognition.Tests;
+namespace Bimtech.RevitMcp.Planning.Tests;
 
 public sealed class WallTypesTests
 {

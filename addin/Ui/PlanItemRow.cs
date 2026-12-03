@@ -114,7 +114,6 @@ public sealed class PlanItemRow : INotifyPropertyChanged
         "create_grid" => ("Tạo", "trục"),
         "create_level" => ("Tạo", "cao độ"),
         "delete_level" => ("Xoá", "cao độ"),
-        "move_cad" => ("Dời", "CAD"),
         "set_parameter" => ("Đặt", "tham số"),
         "run_code" => ("Chạy", "code"),
         "change_type" => ("Đổi Type", "phần tử"),

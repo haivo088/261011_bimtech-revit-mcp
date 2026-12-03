@@ -5,7 +5,7 @@
     {
       "name": "cadId",
       "type": "elementId",
-      "description": "CAD import/link chứa nét trục (lấy từ list_cad_sources).",
+      "description": "CAD import/link chứa nét trục (Id ImportInstance trong model).",
       "required": true
     },
     {

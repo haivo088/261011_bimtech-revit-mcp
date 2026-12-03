@@ -5,7 +5,7 @@ using Bimtech.RevitMcp.Planning.Actions;
 
 namespace Bimtech.RevitMcp.Commands.Structural;
 
-// The last item of propose_levels and propose_grids: grids span every level and levels span every grid
+// The last item of propose_levels and propose_grids_from_data: grids span every level and levels span every grid
 // (FitDatumExtentsAction). Proposed only when the model will have both levels and grids after the plan.
 internal static class DatumExtentsItem
 {

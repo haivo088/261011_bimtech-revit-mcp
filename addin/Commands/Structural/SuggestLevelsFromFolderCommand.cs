@@ -1,6 +1,6 @@
 using System.IO;
 using Bimtech.RevitMcp.Protocol;
-using Bimtech.RevitMcp.Recognition;
+using Bimtech.StructuralCore.Levels;
 
 namespace Bimtech.RevitMcp.Commands.Structural;
 

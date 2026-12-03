@@ -8,7 +8,7 @@
     stages them with this machine's node.exe and installer\claude-config.ps1, then compiles installer\bimtech-mcp.iss
     with Inno Setup 6. The version is App.Version of the add-in.
 
-    -Dev also ships the developer tools (send_code, command sets, analyze_cad, run_recognition, export_cad_case) and
+    -Dev also ships the developer tools (send_code, command sets) and
     this repository's commandsets\, and turns them on in Claude Desktop (BIMTECH_DEV=1) with their data in
     Documents\BIMTECH MCP. send_code runs any C# in Revit: give the dev installer to developers only.
 
@@ -103,7 +103,7 @@ if ($Dev) {
     Get-ChildItem $devOutput -File |
         Where-Object { $_.Extension -ne ".pdb" -and -not (Test-Path (Join-Path $addinStage $_.Name)) } |
         Copy-Item -Destination $addinStage
-    # Command sets travel with the code; cases (client drawings) and logs never ship.
+    # Command sets travel with the code; logs never ship.
     Copy-Item (Join-Path $root "commandsets") (Join-Path $stage "data\commandsets") -Recurse
 }
 
@@ -176,7 +176,7 @@ if ($Dev) {
     Check $devInstalled "developer tools installed"
     Check (Test-Path (Join-Path $testAddins "Bimtech.RevitMcp\Microsoft.CodeAnalysis.CSharp.dll")) "Roslyn installed"
     Check (Test-Path (Join-Path $testData "commandsets\checks\set.json")) "command sets copied to the data folder"
-    Check ((Test-Path (Join-Path $testData "cases")) -and (Test-Path (Join-Path $testData "logs"))) "cases and logs folders made"
+    Check (Test-Path (Join-Path $testData "logs")) "logs folder made"
 }
 else { Check (-not $devInstalled) "no developer tools" }
 Check (Test-Path (Join-Path $testApp "node\node.exe")) "node.exe installed"
@@ -188,7 +188,6 @@ Check ($null -ne $config.mcpServers."other-server" -and $config.preferences.keep
 if ($Dev) {
     Check ($entry.env.BIMTECH_DEV -eq "1") "BIMTECH_DEV=1"
     Check ($entry.env.BIMTECH_COMMANDSETS_DIR -eq (Join-Path $testData "commandsets")) "command sets folder set"
-    Check ($entry.env.BIMTECH_CASES_DIR -eq (Join-Path $testData "cases")) "cases folder set"
     Check ($entry.env.BIMTECH_CODE_HISTORY -eq (Join-Path $testData "logs\code-runs.jsonl")) "code history file set"
 }
 else { Check ($null -eq $entry.env.BIMTECH_DEV) "no BIMTECH_DEV" }

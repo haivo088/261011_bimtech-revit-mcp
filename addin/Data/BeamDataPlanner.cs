@@ -11,7 +11,7 @@ public sealed record BeamTypeChoice(string? TypeId, string? TemplateFamilyId, st
     public bool CreatesType => TypeId is null && Problem is null;
 }
 
-// Turns beam/1.0 data into create_beams review items (same params as propose_beams, so CreateBeamsAction, the preview
+// Turns beam/1.0 data into create_beams review items (so CreateBeamsAction, the preview
 // and commit_plan work unchanged): one item per b x h type, each beam keeping its own name as Mark; beams flagged by
 // the extraction go to their own item (-xem) that the reviewer decides. Beams without size and strips that are not
 // beams are not built. No Revit types.

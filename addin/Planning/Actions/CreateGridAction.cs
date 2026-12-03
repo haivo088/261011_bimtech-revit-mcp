@@ -5,7 +5,7 @@ using Bimtech.StructuralCore.Levels;
 
 namespace Bimtech.RevitMcp.Planning.Actions;
 
-// Writes the grid items of propose_grids and propose_grids_from_data: one grid line per item, in model coordinates
+// Writes the grid items of propose_grids_from_data: one grid line per item, in model coordinates
 // (mm), pinned unless pin is false. Optional comments (from data: source file, hash, CAD handle) go to Comments.
 //   { "name": "B", "startMm": { "x": .., "y": .. }, "endMm": { "x": .., "y": .. }, "pin": true, "comments": "..." }
 public sealed class CreateGridAction : IPlanAction

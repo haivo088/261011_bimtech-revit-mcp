@@ -128,7 +128,7 @@ public enum PlanTier { Auto, Review, Blocked }
 public static class PlanConfidence
 {
     // Items at least this sure start approved: the Evidence scale starts here (no evidence either way), so an item is
-    // approved unless something speaks against it. Recognition::Evidence.AutoFromPercent is the same threshold.
+    // approved unless something speaks against it.
     public const double AutoApproveFrom = 0.5;
 
     // Turns sure Review items into pre-approved Auto items. Blocked items stay blocked whatever their confidence.

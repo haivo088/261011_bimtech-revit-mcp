@@ -22,6 +22,9 @@
     <Compile Include="..\..\addin\Ui\PreviewShapes.cs" Link="Linked\PreviewShapes.cs" />
     <!-- Clean data from outside Revit (grid/1.0): reader, layout and review items use no Revit types. -->
     <Compile Include="..\..\addin\Data\*.cs" Link="Linked\Data\%(Filename)%(Extension)" />
+    <!-- Storey names from DWG file names and wall type matching: plain rules, no Revit types. -->
+    <Compile Include="..\..\addin\StructuralCore\Levels\StoreyNames.cs" Link="Linked\StoreyNames.cs" />
+    <Compile Include="..\..\addin\StructuralCore\Walls\WallTypes.cs" Link="Linked\WallTypes.cs" />
   </ItemGroup>
 
   <!-- A real grid/1.0 file produced by the extraction pipeline (MB_KC_Tang2, 17 grids). -->

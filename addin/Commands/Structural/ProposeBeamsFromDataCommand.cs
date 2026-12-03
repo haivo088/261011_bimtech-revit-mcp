@@ -13,8 +13,8 @@ using Bimtech.StructuralCore.Families;
 namespace Bimtech.RevitMcp.Commands.Structural;
 
 // Beams from clean data (beam/1.0, read from the drawing through InnoCAD) instead of a CAD scan. Axes are from the
-// data's grid origin, which sits on the Project Base Point (checked, as for columns). Items are the same create_beams
-// items as propose_beams, one per b x h type, each beam keeping its name as Mark. Read-only: saves a plan, no Transaction.
+// data's grid origin, which sits on the Project Base Point (checked, as for columns). Items are create_beams
+// items, one per b x h type, each beam keeping its name as Mark. Read-only: saves a plan, no Transaction.
 //   - Level: levelId, else the data's meta.level.base by name; beam top at the level plus meta.top_offset_mm.
 //   - Type per type name (e.g. 350x600): "types" entry -> existing framing type with matching b/h -> b x h type in
 //     templateFamilyId or the company beam family -> Blocked.

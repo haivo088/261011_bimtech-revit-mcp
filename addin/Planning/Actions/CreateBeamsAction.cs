@@ -5,7 +5,7 @@ using Bimtech.StructuralCore.Beams;
 
 namespace Bimtech.RevitMcp.Planning.Actions;
 
-// Writes the items of propose_beams: one beam group on a level.
+// Writes the items of propose_beams_from_data: one beam group on a level.
 //   { "levelId": "..", "offsetMm": 0, "typeId": "..." | null, "templateFamilyId": "..." | null,
 //     "sizeBMm": 220, "sizeHMm": 600, "mark": "D1" | null,
 //     "beams": [{ "x0": .., "y0": .., "x1": .., "y1": .., "mark": "D2-X1" | null,

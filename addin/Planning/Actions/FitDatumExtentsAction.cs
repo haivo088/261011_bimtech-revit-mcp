@@ -4,7 +4,7 @@ using Bimtech.StructuralCore.Levels;
 
 namespace Bimtech.RevitMcp.Planning.Actions;
 
-// Written last by propose_levels and propose_grids: grids span every level and levels span every grid (DatumExtents).
+// Written last by propose_levels and propose_grids_from_data: grids span every level and levels span every grid (DatumExtents).
 // Reads the model at commit, so it also covers the levels and grids the earlier items of the same plan created.
 //   { "gridMarginMm": 1000, "levelMarginMm": 2000 }
 public sealed class FitDatumExtentsAction : IPlanAction

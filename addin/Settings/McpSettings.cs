@@ -31,7 +31,7 @@ public sealed record McpSettings
     // person need not go back to Claude to say they are done. Read-only mode and a switched-off commit_plan still apply.
     public bool CommitOnApprove { get; init; } = true;
 
-    // Upper bound for elements one write call may create, e.g. beams in propose_beams.
+    // Upper bound for elements one write call may create, e.g. beams in propose_beams_from_data.
     public int MaxElementsPerWrite { get; init; } = DefaultMaxElementsPerWrite;
 
     // Methods switched off by the user. Stored as an exclusion list so new commands start enabled.

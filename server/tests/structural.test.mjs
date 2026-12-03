@@ -2,23 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bridge, mcpClient } from "./helpers.mjs";
 
-test("propose_columns forwards the type map and options", async (t) => {
-  const requests = [];
-  const options = await bridge(t, (socket, request) => {
-    requests.push(request);
-    socket.end(JSON.stringify({ jsonrpc: "2.0", id: request.id, result: { plan: null } }) + "\n");
-  });
-  const client = await mcpClient(t, options.port);
-  const args = {
-    scanId: "scan-1", baseLevelId: "311", topLevelId: "694", types: { "C1": "12345", "300x500": "12346", "C2": "new" },
-    snapMm: 5, gridToleranceMm: 20, gridMarginMm: 400, writeMark: false,
-  };
-  const result = await client.callTool({ name: "propose_columns", arguments: args });
-  assert.equal(result.isError, false);
-  assert.deepEqual(requests[0].params, args);
-  assert.equal(requests[0].timeoutMs, 120000);
-});
-
 test("write tools are marked as such, read tools are not", async (t) => {
   const options = await bridge(t, () => {});
   const client = await mcpClient(t, options.port);
@@ -26,28 +9,24 @@ test("write tools are marked as such, read tools are not", async (t) => {
   const annotations = Object.fromEntries(tools.map((tool) => [tool.name, tool.annotations]));
   assert.equal(annotations.load_default_family.readOnlyHint, false);
   assert.equal(annotations.load_default_family.destructiveHint, false);
-  assert.equal(annotations.propose_columns.readOnlyHint, true);
-  assert.equal(annotations.propose_beams.readOnlyHint, true);
+  assert.equal(annotations.propose_columns_from_data.readOnlyHint, true);
+  assert.equal(annotations.propose_beams_from_data.readOnlyHint, true);
   assert.equal(annotations.propose_change_type.readOnlyHint, true);
   assert.equal(annotations.propose_change_type.destructiveHint, false);
   assert.equal(annotations.undo_batch.readOnlyHint, false);
   assert.equal(annotations.undo_batch.destructiveHint, true);
-  assert.equal(annotations.scan_cad_columns.readOnlyHint, true);
-  assert.equal(annotations.list_cad_sources.readOnlyHint, true);
+  // CAD is read outside Revit (InnoCAD); the old tools that read it inside Revit are gone.
+  for (const name of ["list_cad_sources", "scan_cad_columns", "scan_cad_walls", "scan_cad_piles", "propose_grids",
+    "propose_columns", "propose_walls", "propose_beams", "propose_piles", "analyze_cad", "run_recognition", "export_cad_case"]) {
+    assert.equal(annotations[name], undefined, name);
+  }
 });
 
-test("structural tools reject malformed input before contacting Revit", async (t) => {
+test("undo_batch rejects malformed input before contacting Revit", async (t) => {
   let contacted = false;
   const options = await bridge(t, (socket) => { contacted = true; socket.destroy(); });
   const client = await mcpClient(t, options.port);
   const invalidCalls = [
-    { name: "scan_cad_columns", arguments: {} },
-    { name: "scan_cad_columns", arguments: { cadId: "CAD-1" } },
-    { name: "scan_cad_columns", arguments: { cadId: "1", region: { minX: 0, minY: 0, maxX: 1 } } },
-    { name: "propose_columns", arguments: { scanId: "scan-1", baseLevelId: "311" } },
-    { name: "propose_columns", arguments: { scanId: "scan-1", baseLevelId: "311", topLevelId: "694", types: { "300x500": 12345 } } },
-    { name: "propose_columns", arguments: { scanId: "scan-1", baseLevelId: "311", topLevelId: "694", types: { "C1": "New" } } },
-    { name: "propose_columns", arguments: { scanId: "scan-1", baseLevelId: "311", topLevelId: "694", snapMm: -1 } },
     { name: "undo_batch", arguments: {} },
   ];
   for (const call of invalidCalls) {
@@ -57,42 +36,13 @@ test("structural tools reject malformed input before contacting Revit", async (t
   assert.equal(contacted, false);
 });
 
-test("beam and pile proposals forward their options", async (t) => {
-  const requests = [];
-  const options = await bridge(t, (socket, request) => {
-    requests.push(request);
-    socket.end(JSON.stringify({ jsonrpc: "2.0", id: request.id, result: { dryRun: true } }) + "\n");
-  });
-  const client = await mcpClient(t, options.port);
-  const beamArgs = {
-    cadId: "501", levelId: "694", offsetMm: -50, layers: ["S-DAM"], types: { "D1": "12345" }, heightsMm: { "b220": 500 },
-    writeMark: false, snapMm: 5, gridToleranceMm: 10, maxGapMm: 2000, minCoverage: 0.7,
-  };
-  assert.equal((await client.callTool({ name: "propose_beams", arguments: beamArgs })).isError, false);
-  const pileArgs = {
-    scanId: "scan-3", capLevelId: "311", withLot: false, createMissingTypes: true, embedmentMm: 150,
-    capTypes: { "Đ1": "12345" }, capThicknessMm: { "2000x2000": 1200 }, pileLengthMm: 32000, snapMm: 5, join: false,
-  };
-  assert.equal((await client.callTool({ name: "propose_piles", arguments: pileArgs })).isError, false);
-  assert.deepEqual(requests.map((request) => request.method), ["propose_beams", "propose_piles"]);
-  assert.deepEqual(requests[0].params, beamArgs);
-  assert.deepEqual(requests[1].params, pileArgs);
-});
-
-test("beam, pile and family tools reject malformed input before contacting Revit", async (t) => {
+test("family tools reject malformed input before contacting Revit", async (t) => {
   let contacted = false;
   const options = await bridge(t, (socket) => { contacted = true; socket.destroy(); });
   const client = await mcpClient(t, options.port);
   const invalidCalls = [
     { name: "load_default_family", arguments: {} },
     { name: "load_default_family", arguments: { kind: "wall" } },
-    { name: "propose_beams", arguments: { cadId: "1" } },
-    { name: "propose_beams", arguments: { cadId: "1", levelId: "694", heightsMm: { b220: 20 } } },
-    { name: "propose_beams", arguments: { cadId: "1", levelId: "694", minCoverage: 2 } },
-    { name: "scan_cad_piles", arguments: { cadId: "1", pileLayers: [""] } },
-    { name: "propose_piles", arguments: { scanId: "scan-1", capLevelId: "311", embedmentMm: -1 } },
-    { name: "propose_piles", arguments: { scanId: "scan-1", capLevelId: "311", capThicknessMm: { "Đ1": 20 } } },
-    { name: "propose_piles", arguments: { scanId: "scan-1", capLevelId: "311", capTypes: { "Đ1": 12345 } } },
   ];
   for (const call of invalidCalls) {
     const result = await client.callTool(call);
@@ -119,10 +69,6 @@ test("level and grid proposals forward their input unchanged", async (t) => {
     proposeLevelCleanup: false,
   };
   assert.equal((await client.callTool({ name: "propose_levels", arguments: levelArgs })).isError, false);
-  const gridArgs = {
-    cadId: "501", alignCadIds: ["502", "503"], gridLayer: "KC-TRUC", snapModuleMm: 100, snapToleranceMm: 5, pin: false,
-  };
-  assert.equal((await client.callTool({ name: "propose_grids", arguments: gridArgs })).isError, false);
   const dataArgs = { dataPath: "D:/DuAn/3_output/MB_KC_Tang2_grid.json", pin: false, gridMarginMm: 500 };
   assert.equal((await client.callTool({ name: "propose_grids_from_data", arguments: dataArgs })).isError, false);
   const columnArgs = {
@@ -138,16 +84,15 @@ test("level and grid proposals forward their input unchanged", async (t) => {
   const pileArgs = { dataPath: "D:/DuAn/3_output/MB_DaiMong_pile.json", capLevelId: "353872", withLot: true };
   assert.equal((await client.callTool({ name: "propose_piles_from_data", arguments: pileArgs })).isError, false);
   assert.deepEqual(requests.map((request) => request.method),
-    ["propose_levels", "propose_grids", "propose_grids_from_data", "propose_columns_from_data", "propose_walls_from_data",
+    ["propose_levels", "propose_grids_from_data", "propose_columns_from_data", "propose_walls_from_data",
       "propose_beams_from_data", "propose_floors_from_data", "propose_piles_from_data"]);
-  assert.deepEqual(requests[7].params, pileArgs);
-  assert.deepEqual(requests[5].params, beamArgs);
-  assert.deepEqual(requests[6].params, slabArgs);
-  assert.deepEqual(requests[3].params, columnArgs);
-  assert.deepEqual(requests[4].params, wallArgs);
   assert.deepEqual(requests[0].params, levelArgs);
-  assert.deepEqual(requests[1].params, gridArgs);
-  assert.deepEqual(requests[2].params, dataArgs);
+  assert.deepEqual(requests[1].params, dataArgs);
+  assert.deepEqual(requests[2].params, columnArgs);
+  assert.deepEqual(requests[3].params, wallArgs);
+  assert.deepEqual(requests[4].params, beamArgs);
+  assert.deepEqual(requests[5].params, slabArgs);
+  assert.deepEqual(requests[6].params, pileArgs);
 });
 
 test("level and grid proposals reject malformed input before contacting Revit", async (t) => {
@@ -164,10 +109,6 @@ test("level and grid proposals reject malformed input before contacting Revit", 
     { name: "propose_levels", arguments: { levels: [{ name: "Tầng 1", elevationMm: 0, cadUnit: "inch" }] } },
     { name: "propose_levels", arguments: { levels: [{ name: "Tầng 1", elevationMm: 0 }], scale: 0 } },
     { name: "suggest_levels_from_folder", arguments: {} },
-    { name: "propose_grids", arguments: {} },
-    { name: "propose_grids", arguments: { cadId: "501", alignCadIds: ["CAD-2"] } },
-    { name: "propose_grids", arguments: { cadId: "501", snapToleranceMm: 500 } },
-    { name: "propose_grids", arguments: { cadId: "501", gridLayer: "" } },
     { name: "propose_grids_from_data", arguments: {} },
     { name: "propose_grids_from_data", arguments: { dataPath: "" } },
     { name: "propose_grids_from_data", arguments: { dataPath: "D:/DuAn/S-201.dwg" } },
@@ -197,7 +138,7 @@ test("level and grid proposals reject malformed input before contacting Revit", 
   assert.equal(contacted, false);
 });
 
-test("wall and floor tools forward their input unchanged", async (t) => {
+test("floor tools forward their input unchanged", async (t) => {
   const requests = [];
   const options = await bridge(t, (socket, request) => {
     requests.push(request);
@@ -205,15 +146,6 @@ test("wall and floor tools forward their input unchanged", async (t) => {
   });
   const client = await mcpClient(t, options.port);
   const calls = [
-    { name: "scan_cad_walls", arguments: { cadId: "501", levelId: "311", dwgPath: "D:\plans\L1.dwg" } },
-    { name: "scan_cad_walls", arguments: { cadId: "501", layers: ["S-VACH"], textSearchMm: 800 } },
-    {
-      name: "propose_walls",
-      arguments: {
-        scanId: "scan-4", baseLevelId: "311", topLevelId: "694", topOffsetMm: -100, include: ["w200"],
-        exclude: ["V9|300"], types: { "V1|200": "12345", "w300": "new" }, onlySupported: true, extendToColumns: true,
-      },
-    },
     { name: "propose_floors", arguments: { levelId: "694", floorTypeId: "777", offsetMm: -50 } },
   ];
   for (const call of calls) assert.equal((await client.callTool(call)).isError, false, call.name);
@@ -221,17 +153,11 @@ test("wall and floor tools forward their input unchanged", async (t) => {
   calls.forEach((call, index) => assert.deepEqual(requests[index].params, call.arguments));
 });
 
-test("wall and floor tools reject malformed input before contacting Revit", async (t) => {
+test("floor tools reject malformed input before contacting Revit", async (t) => {
   let contacted = false;
   const options = await bridge(t, (socket) => { contacted = true; socket.destroy(); });
   const client = await mcpClient(t, options.port);
   const invalidCalls = [
-    { name: "scan_cad_walls", arguments: {} },
-    { name: "scan_cad_walls", arguments: { cadId: "1", textSearchMm: 0 } },
-    { name: "scan_cad_walls", arguments: { cadId: "1", gridToleranceMm: -1 } },
-    { name: "propose_walls", arguments: { scanId: "scan-1", baseLevelId: "311" } },
-    { name: "propose_walls", arguments: { scanId: "scan-1", baseLevelId: "311", topLevelId: "694", types: { w200: 1 } } },
-    { name: "propose_walls", arguments: { scanId: "scan-1", baseLevelId: "311", topLevelId: "694", types: { w200: "create" } } },
     { name: "propose_floors", arguments: {} },
     { name: "propose_floors", arguments: { levelId: "L2" } },
   ];

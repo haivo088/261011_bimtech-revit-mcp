@@ -3,7 +3,7 @@
 ;   - the add-in into %APPDATA%\Autodesk\Revit\Addins\2025 (or /ADDINSDIR=),
 ;   - Node.js and the bundled MCP server into %LOCALAPPDATA%\BIMTECH MCP,
 ;   - the bimtech-revit-mcp entry into Claude Desktop's config (or /CLAUDECONFIG=), via claude-config.ps1.
-; Compiled with /DDev it is the developer installer: also the developer tools (send_code, command sets, CAD cases),
+; Compiled with /DDev it is the developer installer: also the developer tools (send_code, command sets),
 ; turned on with BIMTECH_DEV=1, their data in Documents\BIMTECH MCP (or /DATADIR=), kept on uninstall. Both share one
 ; AppId, so either replaces the other; the user installer removes developer files a dev install left.
 ; Test install: package.ps1 -TestInstall [-Dev].
@@ -64,7 +64,6 @@ Source: "{#Stage}\app\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 Source: "{#Stage}\data\commandsets\*"; DestDir: "{code:DataDir}\commandsets"; Flags: onlyifdoesntexist uninsneveruninstall recursesubdirs
 
 [Dirs]
-Name: "{code:DataDir}\cases"; Flags: uninsneveruninstall
 Name: "{code:DataDir}\logs"; Flags: uninsneveruninstall
 #else
 
@@ -92,7 +91,7 @@ begin
     Result := ExpandConstant('{param:ADDINSDIR|{userappdata}\Autodesk\Revit\Addins\2025}');
 end;
 
-// Command sets, CAD cases and code history of the developer tools; the developer's data, never uninstalled.
+// Command sets and code history of the developer tools; the developer's data, never uninstalled.
 function DataDir(Param: String): String;
 begin
   Result := ExpandConstant('{param:DATADIR|{userdocs}\BIMTECH MCP}');

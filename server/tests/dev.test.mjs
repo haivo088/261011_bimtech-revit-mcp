@@ -4,7 +4,6 @@ import { bridge, mcpClient } from "./helpers.mjs";
 
 const developer = {
   BIMTECH_DEV: "1",
-  BIMTECH_CASES_DIR: "D:\\cases-for-test",
   BIMTECH_COMMANDSETS_DIR: "D:\\sets-for-test",
   BIMTECH_CODE_HISTORY: "D:\\runs-for-test.jsonl",
 };
@@ -30,16 +29,11 @@ test("developer tools forward their input, and the server adds its folders", asy
     params: [{ name: "category", type: "string", default: "Structural Columns" }],
   };
   assert.equal((await client.callTool({ name: "command_set", arguments: save })).isError, false);
-  const exportArgs = { cadId: "501", levelId: "694", notes: "Bản vẽ móng mẫu", includeTruth: false };
-  // The case folder is set by the server; a caseRoot from the caller is dropped.
-  const withFolder = { ...exportArgs, caseRoot: "C:\\Windows" };
-  assert.equal((await client.callTool({ name: "export_cad_case", arguments: withFolder })).isError, false);
 
-  assert.deepEqual(requests.map((request) => request.method), ["send_code", "send_code", "command_set", "export_cad_case"]);
+  assert.deepEqual(requests.map((request) => request.method), ["send_code", "send_code", "command_set"]);
   assert.deepEqual(requests[0].params, { ...query, ...folders });
   assert.deepEqual(requests[1].params, { ...script, ...folders });
   assert.deepEqual(requests[2].params, { ...save, ...folders });
-  assert.deepEqual(requests[3].params, { ...exportArgs, caseRoot: "D:\\cases-for-test" });
 });
 
 test("developer tools reject malformed input before contacting Revit", async (t) => {
@@ -53,8 +47,6 @@ test("developer tools reject malformed input before contacting Revit", async (t)
     { name: "command_set", arguments: {} },
     { name: "command_set", arguments: { action: "delete" } },
     { name: "command_set", arguments: { action: "save", params: [{ name: "x", type: "date" }] } },
-    { name: "export_cad_case", arguments: {} },
-    { name: "export_cad_case", arguments: { cadId: "CAD-1" } },
   ];
   for (const call of invalidCalls) {
     const result = await client.callTool(call);

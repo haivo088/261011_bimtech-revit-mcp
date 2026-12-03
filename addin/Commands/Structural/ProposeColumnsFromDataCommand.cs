@@ -14,7 +14,7 @@ namespace Bimtech.RevitMcp.Commands.Structural;
 
 // Columns from clean data (column/1.0) instead of a CAD scan. Positions are from the data's grid origin, which sits on
 // the Project Base Point (as propose_grids_from_data built it); the command checks that the model's origin grids are
-// there. Items are the same create_columns items as propose_columns. Read-only: saves a plan, no Transaction.
+// there. Items are create_columns items. Read-only: saves a plan, no Transaction.
 //   - Levels: baseLevelId / topLevelId, else the data's meta.level ("Level 2", top "next" = next level up).
 //   - Type per type name: "types" entry (type ID or "new") -> the type the storey below used for the same member
 //     names (BTC-TenCauKien), when its size matches -> existing type with matching b/h (a square family with only b
