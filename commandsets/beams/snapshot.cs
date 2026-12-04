@@ -2,7 +2,8 @@
 string label = ctx.Has("label") ? ctx.Str("label") : "";
 var only = ctx.Has("levels") ? ctx.Strs("levels").ToHashSet() : null;
 string outPath = ctx.Has("outPath") ? ctx.Str("outPath") : null;
-double R(double v, int d) => double.IsNaN(v) ? v : Math.Round(v, d);
+// NaN (dầm thẳng không có cx/cy/r, thiếu tham số b/h) ghi thành null: bridge (JsonSerializerDefaults.Web) không ghi được NaN.
+double? R(double v, int d) => double.IsNaN(v) ? null : Math.Round(v, d);
 double Mm(double ft) => QueryContext.Mm(ft);
 double P(Element e, BuiltInParameter bip) => Mm(e.get_Parameter(bip)?.AsDouble() ?? 0);
 double Size(FamilyInstance f, params string[] names) {
@@ -42,9 +43,9 @@ foreach (var f in new FilteredElementCollector(doc).OfCategory(BuiltInCategory.O
     ["vol"] = R(vol, 4),
   });
 }
-rows = rows.OrderBy(x => (string)x["level"] ?? "").ThenBy(x => (string)x["mark"] ?? "").ThenBy(x => (double)x["x1"]).ToList();
-double total = Math.Round(rows.Sum(x => (double)x["vol"]), 2);
-double length = Math.Round(rows.Sum(x => (double)x["len"]) / 1000, 3);
+rows = rows.OrderBy(x => (string)x["level"] ?? "").ThenBy(x => (string)x["mark"] ?? "").ThenBy(x => (double?)x["x1"] ?? 0).ToList();
+double total = Math.Round(rows.Sum(x => (double?)x["vol"] ?? 0), 2);
+double length = Math.Round(rows.Sum(x => (double?)x["len"] ?? 0) / 1000, 3);
 var byType = rows.GroupBy(x => (string)x["type"]).OrderBy(g => g.Key).ToDictionary(g => g.Key, g => g.Count());
 var byLevel = rows.GroupBy(x => (string)x["level"] ?? "?").OrderBy(g => g.Key).ToDictionary(g => g.Key, g => g.Count());
 var pbp = new[] { Math.Round(Mm(bp.X), 3), Math.Round(Mm(bp.Y), 3), Math.Round(Mm(bp.Z), 3) };
