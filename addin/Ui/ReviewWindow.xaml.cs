@@ -33,6 +33,9 @@ public partial class ReviewWindow : Window
             main.Refresh();
             approved.Refresh();
             skipped.Refresh();
+            // The last column (the action) shows only when the plan mixes actions.
+            foreach (var grid in new[] { ItemsGrid, ApprovedGrid, AutoGrid })
+                grid.Columns[^1].Visibility = model.ShowAction ? Visibility.Visible : Visibility.Collapsed;
         };
         SourceInitialized += (_, _) => UseDarkTitleBar();
     }
@@ -52,7 +55,7 @@ public partial class ReviewWindow : Window
 
     private void CancelPlan_Click(object sender, RoutedEventArgs e)
     {
-        var answer = MessageBox.Show(this, "Huỷ kế hoạch này? Mô hình không thay đổi.", Title,
+        var answer = MessageBox.Show(this, "Huỷ kế hoạch?", Title,
             MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
         if (answer == MessageBoxResult.Yes) _model.CancelPlan();
     }

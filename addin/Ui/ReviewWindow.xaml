@@ -178,7 +178,7 @@
         </DataTemplate>
 
         <DataTemplate x:Key="TickCell">
-            <Button Style="{StaticResource TickButton}" Click="Toggle_Click" ToolTip="Bấm để duyệt hoặc bỏ qua"
+            <Button Style="{StaticResource TickButton}" Click="Toggle_Click"
                     IsEnabled="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=Window}}" />
         </DataTemplate>
         <!-- The element on the first line, the change below it in grey. -->
@@ -356,8 +356,9 @@
         <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
             <Button DockPanel.Dock="Left" Style="{StaticResource TextButton}" Content="Huỷ kế hoạch" Click="CancelPlan_Click" IsEnabled="{Binding CanEdit}" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Style="{StaticResource OutlineButton}" Content="Khôi phục lựa chọn" Click="Restore_Click" IsEnabled="{Binding CanEdit}" />
-                <Button Style="{StaticResource PrimaryButton}" Click="ApprovePlan_Click" IsEnabled="{Binding CanApprovePlan}">
+                <Button Style="{StaticResource OutlineButton}" Content="Đặt lại" Click="Restore_Click" IsEnabled="{Binding CanEdit}" />
+                <Button Style="{StaticResource PrimaryButton}" Click="ApprovePlan_Click" IsEnabled="{Binding CanApprovePlan}"
+                        ToolTip="{Binding PrimaryTip}" ToolTipService.ShowOnDisabled="False">
                     <StackPanel Orientation="Horizontal">
                         <Grid Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center">
                             <Ellipse Stroke="#111214" StrokeThickness="1.5" />
@@ -380,14 +381,10 @@
             </TextBlock.Style>
         </TextBlock>
         <Border DockPanel.Dock="Bottom" Style="{StaticResource Card}" Margin="0,12,0,0">
-            <StackPanel>
-                <StackPanel Orientation="Horizontal">
-                    <Path Style="{StaticResource Info}" />
-                    <TextBlock Text="Kết quả sẽ áp dụng" FontWeight="SemiBold" />
-                </StackPanel>
-                <TextBlock Text="{Binding ResultText}" TextWrapping="Wrap" Margin="0,8,0,0" />
-                <TextBlock Text="{Binding ResultNote}" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,6,0,0" />
-            </StackPanel>
+            <DockPanel>
+                <Path DockPanel.Dock="Left" Style="{StaticResource Info}" />
+                <TextBlock Text="{Binding ResultText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </DockPanel>
         </Border>
 
         <StackPanel DockPanel.Dock="Top">
@@ -497,7 +494,7 @@
                         <StackPanel Orientation="Horizontal">
                             <Path Data="M1,1 L9,9 M9,1 L1,9" Stroke="{StaticResource TextBrush}" StrokeThickness="1.5"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,8,0" VerticalAlignment="Center" />
-                            <TextBlock Text="Bỏ duyệt tất cả" />
+                            <TextBlock Text="Bỏ tất cả" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
@@ -512,14 +509,14 @@
                         <DataGrid x:Name="ItemsGrid" MaxHeight="420" SelectionChanged="Grid_SelectionChanged">
                             <DataGrid.Columns>
                                 <DataGridTemplateColumn Header="" CellTemplate="{StaticResource TickCell}" Width="46" />
-                                <DataGridTemplateColumn Header="Nhóm phần tử" CellTemplate="{StaticResource ElementCell}" Width="*" />
+                                <DataGridTemplateColumn Header="Nhóm" CellTemplate="{StaticResource ElementCell}" Width="*" />
                                 <DataGridTextColumn Header="Tin cậy" Binding="{Binding ConfidenceText}" Width="70" />
                                 <DataGridTemplateColumn Header="Trạng thái" CellTemplate="{StaticResource StatusCell}" Width="118" />
-                                <DataGridTextColumn Header="Hành động" Binding="{Binding ActionText}" Width="104" />
+                                <DataGridTextColumn Header="" Binding="{Binding ActionText}" Width="104" />
                             </DataGrid.Columns>
                         </DataGrid>
                         <!-- Nothing left to look at: the grid shows only its header, this line says why. -->
-                        <TextBlock Text="Không còn mục nào cần xem. Hệ thống đã tự quyết các mục bên dưới; mở ra nếu muốn xem lại."
+                        <TextBlock Text="Không còn mục cần xem."
                                    Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="16,52,16,16">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
@@ -556,10 +553,10 @@
                     <DataGrid x:Name="ApprovedGrid" MaxHeight="240" SelectionChanged="Grid_SelectionChanged">
                         <DataGrid.Columns>
                             <DataGridTemplateColumn Header="" CellTemplate="{StaticResource TickCell}" Width="46" />
-                            <DataGridTemplateColumn Header="Nhóm phần tử" CellTemplate="{StaticResource ElementCell}" Width="*" />
+                            <DataGridTemplateColumn Header="Nhóm" CellTemplate="{StaticResource ElementCell}" Width="*" />
                             <DataGridTextColumn Header="Tin cậy" Binding="{Binding ConfidenceText}" Width="70" />
                             <DataGridTemplateColumn Header="Trạng thái" CellTemplate="{StaticResource StatusCell}" Width="118" />
-                            <DataGridTextColumn Header="Hành động" Binding="{Binding ActionText}" Width="104" />
+                            <DataGridTextColumn Header="" Binding="{Binding ActionText}" Width="104" />
                         </DataGrid.Columns>
                     </DataGrid>
                 </Expander>
@@ -575,10 +572,10 @@
                     <DataGrid x:Name="AutoGrid" MaxHeight="240" SelectionChanged="Grid_SelectionChanged">
                         <DataGrid.Columns>
                             <DataGridTemplateColumn Header="" CellTemplate="{StaticResource TickCell}" Width="46" />
-                            <DataGridTemplateColumn Header="Nhóm phần tử" CellTemplate="{StaticResource ElementCell}" Width="*" />
+                            <DataGridTemplateColumn Header="Nhóm" CellTemplate="{StaticResource ElementCell}" Width="*" />
                             <DataGridTextColumn Header="Tin cậy" Binding="{Binding ConfidenceText}" Width="70" />
                             <DataGridTemplateColumn Header="Trạng thái" CellTemplate="{StaticResource StatusCell}" Width="118" />
-                            <DataGridTextColumn Header="Hành động" Binding="{Binding ActionText}" Width="104" />
+                            <DataGridTextColumn Header="" Binding="{Binding ActionText}" Width="104" />
                         </DataGrid.Columns>
                     </DataGrid>
                 </Expander>
@@ -592,7 +589,7 @@
                     </Expander.Header>
                     <DataGrid x:Name="BlockedGrid" ItemsSource="{Binding BlockedItems}" MaxHeight="200" SelectionChanged="Grid_SelectionChanged">
                         <DataGrid.Columns>
-                            <DataGridTemplateColumn Header="Nhóm phần tử" CellTemplate="{StaticResource ElementCell}" Width="2*" />
+                            <DataGridTemplateColumn Header="Nhóm" CellTemplate="{StaticResource ElementCell}" Width="2*" />
                             <DataGridTextColumn Header="Lý do" Binding="{Binding Reasons}" Width="3*" />
                         </DataGrid.Columns>
                     </DataGrid>

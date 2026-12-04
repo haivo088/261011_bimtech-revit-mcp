@@ -27,8 +27,8 @@ public sealed class ReviewViewModel(PlanService plans, Func<Plan, bool>? commitA
     public string Title => Plan?.Title ?? "";
     // The window's title bar names the plan, so a window left on an older plan is never mistaken for the new one.
     public string WindowTitle => Plan is null ? "BIMTECH · Duyệt kế hoạch" : $"BIMTECH · Duyệt kế hoạch {Plan.PlanId}";
-    // e.g. "261016 · pln_20261018_31de12 · 25 nhóm phần tử".
-    public string Subtitle => Plan is null ? "" : $"{Plan.Document.Title} · {Plan.PlanId} · {Items.Count + BlockedItems.Count} nhóm phần tử";
+    // e.g. "261016 · 25 nhóm"; the plan id stays in the title bar.
+    public string Subtitle => Plan is null ? "" : $"{Plan.Document.Title} · {Items.Count + BlockedItems.Count} nhóm";
 
     // The badge at the top right.
     public string StatusBadge => Plan?.Status switch
@@ -57,54 +57,48 @@ public sealed class ReviewViewModel(PlanService plans, Func<Plan, bool>? commitA
     public static bool IsAutoApproved(PlanItemRow row) => row.IsDecidedForPerson && row.Status == PlanItemStatus.Approved;
     public static bool IsAutoSkipped(PlanItemRow row) => row.IsDecidedForPerson && row.Status == PlanItemStatus.Rejected;
     public int ToReviewCount => Items.Count(IsInMainList);
-    public string ListHeader => $"Cần bạn xem ({ToReviewCount})";
+    public string ListHeader => $"Cần xem ({ToReviewCount})";
     public int AutoApprovedCount => Items.Count(IsAutoApproved);
-    public string AutoApprovedHeader => $"{AutoApprovedCount} nhóm được hệ thống tự động duyệt";
+    public string AutoApprovedHeader => $"Tự duyệt ({AutoApprovedCount})";
     public bool HasAutoApproved => AutoApprovedCount > 0;
     public int AutoSkippedCount => Items.Count(IsAutoSkipped);
-    public string AutoSkippedHeader => $"{AutoSkippedCount} nhóm được hệ thống tự động bỏ qua";
+    public string AutoSkippedHeader => $"Tự bỏ ({AutoSkippedCount})";
     public bool HasAutoSkipped => AutoSkippedCount > 0;
 
-    public string BlockedHeader => $"{BlockedItems.Count} câu hỏi cho thiết kế (không ghi được)";
+    public string BlockedHeader => $"Hỏi thiết kế ({BlockedItems.Count})";
     public bool HasBlocked => BlockedItems.Count > 0;
 
-    // "Tạo 50 cột (4 nhóm) trong mô hình Revit. Bỏ qua 21 nhóm còn lại."
+    // Counts elements, not groups: "Tạo 50 cột, 12 dầm · bỏ 21 nhóm".
     public string ResultText
     {
         get
         {
             var chosen = Items.Where(row => row.Status is PlanItemStatus.Approved or PlanItemStatus.Applied).ToList();
-            if (chosen.Count == 0) return "Chưa chọn mục nào để ghi.";
-            var parts = chosen.GroupBy(row => (row.Verb, row.Noun)).Select(group =>
-            {
-                var count = group.Sum(row => row.ElementCount);
-                return group.Count() == count
-                    ? $"{group.Key.Verb} {count} {group.Key.Noun}"
-                    : $"{group.Key.Verb} {count} {group.Key.Noun} ({group.Count()} nhóm)";
-            });
+            if (chosen.Count == 0) return "Chưa chọn mục nào.";
+            var parts = chosen.GroupBy(row => row.Verb).Select(verb => verb.Key + " " + string.Join(", ",
+                verb.GroupBy(row => row.Noun).Select(noun => $"{noun.Sum(row => row.ElementCount)} {noun.Key}")));
             var done = Plan?.Status == PlanStatus.Committed ? "Đã ghi: " : "";
-            var skipped = SkippedCount > 0 ? $" Bỏ qua {SkippedCount} nhóm còn lại." : "";
-            return $"{done}{string.Join(", ", parts)} trong mô hình Revit.{skipped}";
+            var skipped = SkippedCount > 0 ? $" · bỏ {SkippedCount} nhóm" : "";
+            return $"{done}{string.Join("; ", parts)}{skipped}";
         }
     }
 
-    public string ResultNote => Plan?.Status switch
-    {
-        PlanStatus.Committed => "Hoàn tác cả lần ghi bằng một lần Ctrl+Z trong Revit.",
-        _ when PendingCount > 0 => $"Còn {PendingCount} mục cần xem: chọn Duyệt hoặc Bỏ cho từng mục trước khi ghi.",
-        _ when WritesOnApprove => "Ghi vào mô hình ngay khi bấm nút bên phải, là một bước Ctrl+Z.",
-        _ => "Bấm duyệt rồi quay lại Claude để ghi vào mô hình.",
-    };
+    // The action column only helps when the plan mixes actions (e.g. create beams and change types).
+    public bool ShowAction => Items.Select(row => row.ActionText).Distinct().Skip(1).Any();
 
     private bool WritesOnApprove => writesOnApprove?.Invoke() ?? false;
-    public string PrimaryText => (WritesOnApprove ? "Duyệt và ghi" : "Duyệt kế hoạch") + $" ({SelectedCount})";
+    // While items still wait for a look the (disabled) button says how many.
+    public string PrimaryText => Plan?.Status == PlanStatus.InReview && PendingCount > 0
+        ? $"Còn {PendingCount} mục cần xem"
+        : (WritesOnApprove ? "Duyệt và ghi" : "Duyệt kế hoạch") + $" ({SelectedCount})";
+    public string PrimaryTip => WritesOnApprove ? "Ctrl+Z để hoàn tác" : "Duyệt xong báo Claude \"xong\"";
 
     // Why the plan can no longer be edited; empty while it can.
     public string ReadOnlyNotice => Plan?.Status switch
     {
-        PlanStatus.Committed => "Kế hoạch này đã ghi vào mô hình, không sửa được nữa.",
-        PlanStatus.Cancelled => "Kế hoạch này đã huỷ, không sửa được nữa.",
-        PlanStatus.Stale => "Kế hoạch này đã cũ vì mô hình đổi sau khi đề xuất. Nhờ Claude đề xuất lại.",
+        PlanStatus.Committed => "Đã ghi, chỉ xem",
+        PlanStatus.Cancelled => "Đã huỷ, chỉ xem",
+        PlanStatus.Stale => "Đã cũ, đề xuất lại",
         _ => "",
     };
     public bool CanEdit => Plan?.Status is PlanStatus.InReview or PlanStatus.Approved;
@@ -161,7 +155,7 @@ public sealed class ReviewViewModel(PlanService plans, Func<Plan, bool>? commitA
     public void Toggle(PlanItemRow row) =>
         SetStatus([row], row.Status == PlanItemStatus.Approved ? PlanItemStatus.Rejected : PlanItemStatus.Approved);
 
-    // "Duyệt tất cả" / "Bỏ duyệt tất cả" act on the main list; what the system decided stays as decided.
+    // "Duyệt tất cả" / "Bỏ tất cả" act on the main list; what the system decided stays as decided.
     public void ApproveAll() => SetAll(PlanItemStatus.Approved);
 
     public void RejectAll() => SetAll(PlanItemStatus.Rejected);
@@ -173,7 +167,7 @@ public sealed class ReviewViewModel(PlanService plans, Func<Plan, bool>? commitA
         if (rows.Count > 0) SetStatus(rows, status);
     }
 
-    // "Khôi phục lựa chọn": every item back to what was proposed (decided for the person, or to look at).
+    // "Đặt lại": every item back to what was proposed (decided for the person, or to look at).
     public void RestoreChoices()
     {
         foreach (var group in Items.Where(row => row.Status is PlanItemStatus.Pending or PlanItemStatus.Approved or PlanItemStatus.Rejected)
@@ -192,12 +186,12 @@ public sealed class ReviewViewModel(PlanService plans, Func<Plan, bool>? commitA
     {
         if (!Run(plan => plans.Approve(plan.Document, plan.PlanId), "") || Plan is null) return;
         Message = commitApproved?.Invoke(Plan) == true
-            ? "Đã duyệt. Đang ghi vào mô hình..."
-            : "Đã duyệt kế hoạch. Quay lại Claude và nói \"xong\" để tiếp tục.";
+            ? "Đang ghi..."
+            : "Đã duyệt, báo Claude \"xong\".";
     }
 
     public void CancelPlan() => Run(plan => plans.Cancel(plan.Document, plan.PlanId),
-        "Đã huỷ kế hoạch. Mô hình không thay đổi.");
+        "Đã huỷ, mô hình không đổi.");
 
     // For messages from outside the view model, e.g. when zooming to an element fails.
     public void ShowMessage(string message) => Message = message;

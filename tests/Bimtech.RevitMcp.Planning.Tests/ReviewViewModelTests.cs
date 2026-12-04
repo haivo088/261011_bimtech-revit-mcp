@@ -35,7 +35,7 @@ public sealed class ReviewViewModelTests : IDisposable
         Assert.Equal(["E1", "E2"], _model.Items.Select(row => row.ItemId));
         Assert.Equal(["E3"], _model.BlockedItems.Select(row => row.ItemId));
         Assert.True(_model.HasBlocked);
-        Assert.Equal("1 câu hỏi cho thiết kế (không ghi được)", _model.BlockedHeader);
+        Assert.Equal("Hỏi thiết kế (1)", _model.BlockedHeader);
     }
 
     [Fact]
@@ -121,13 +121,13 @@ public sealed class ReviewViewModelTests : IDisposable
         var model = new ReviewViewModel(_plans, writesOnApprove: () => true);
         model.Load(_plans.Create(document, "create_columns", "Dựng cột", scope: null, [Columns("K-350x1400", 27), Columns("K-1000x1000", 18), skipped]));
 
-        Assert.Equal("Tạo 45 cột (2 nhóm) trong mô hình Revit. Bỏ qua 1 nhóm còn lại.", model.ResultText);
+        Assert.Equal("Tạo 45 cột · bỏ 1 nhóm", model.ResultText);
         Assert.Equal("Duyệt và ghi (2)", model.PrimaryText);
-        Assert.Equal("1 nhóm được hệ thống tự động bỏ qua", model.AutoSkippedHeader);
+        Assert.Equal("Tự bỏ (1)", model.AutoSkippedHeader);
         Assert.False(ReviewViewModel.IsInMainList(model.Items[2]));
-        Assert.Equal("Cần bạn xem (0)", model.ListHeader);
-        Assert.Equal("2 nhóm được hệ thống tự động duyệt", model.AutoApprovedHeader);
-        Assert.StartsWith(document.Title + " · pln_", model.Subtitle);
+        Assert.Equal("Cần xem (0)", model.ListHeader);
+        Assert.Equal("Tự duyệt (2)", model.AutoApprovedHeader);
+        Assert.Equal(document.Title + " · 3 nhóm", model.Subtitle);
     }
 
     [Fact]
@@ -138,7 +138,7 @@ public sealed class ReviewViewModelTests : IDisposable
 
         _model.CancelPlan();
 
-        Assert.Equal("Kế hoạch này đã huỷ, không sửa được nữa.", _model.ReadOnlyNotice);
+        Assert.Equal("Đã huỷ, chỉ xem", _model.ReadOnlyNotice);
     }
 
     [Fact]
@@ -181,7 +181,7 @@ public sealed class ReviewViewModelTests : IDisposable
         _model.SetStatus([_model.Items[0]], PlanItemStatus.Approved);
         Assert.False(_model.CanApprovePlan);
 
-        Assert.Contains("Còn 1 mục cần xem", _model.ResultNote);
+        Assert.Equal("Còn 1 mục cần xem", _model.PrimaryText);
         _model.RejectRemaining();
         Assert.True(_model.CanApprovePlan);
         Assert.Equal(PlanItemStatus.Rejected, _model.Items[1].Status);
@@ -270,7 +270,7 @@ public sealed class ReviewViewModelTests : IDisposable
 
         var plan = Assert.Single(handed);
         Assert.Equal(PlanStatus.Approved, plan.Status);
-        Assert.Equal("Đã duyệt. Đang ghi vào mô hình...", model.Message);
+        Assert.Equal("Đang ghi...", model.Message);
     }
 
     [Fact]
@@ -282,7 +282,7 @@ public sealed class ReviewViewModelTests : IDisposable
 
         model.ApprovePlan();
 
-        Assert.StartsWith("Đã duyệt kế hoạch. Quay lại Claude", model.Message);
+        Assert.Equal("Đã duyệt, báo Claude \"xong\".", model.Message);
     }
 
     [Fact]
