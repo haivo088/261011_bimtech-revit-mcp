@@ -12,13 +12,17 @@ double N(System.Text.Json.JsonElement b, string k) {
 }
 string S(System.Text.Json.JsonElement b, string k) => b.TryGetProperty(k, out var v) && v.ValueKind != System.Text.Json.JsonValueKind.Null ? v.ToString() : "";
 bool Differ(double x, double y, double t) => (double.IsNaN(x) != double.IsNaN(y)) || Math.Abs(x - y) > t;
-(System.Text.Json.JsonElement Root, Dictionary<string, System.Text.Json.JsonElement> Beams, double Px, double Py) Load(string path) {
+// Ô null (cx/cy/r dầm thẳng, b/h thiếu) đọc thành NaN qua N(). z1/z2 cộng pbp[2] như x/y, để hai ảnh có PBP khác cao độ vẫn so đúng.
+(System.Text.Json.JsonElement Root, Dictionary<string, System.Text.Json.JsonElement> Beams, double Px, double Py, double Pz) Load(string path) {
   var root = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(path)).RootElement;
-  double px = 0, py = 0;
-  if (root.TryGetProperty("pbp", out var p) && p.ValueKind == System.Text.Json.JsonValueKind.Array) { px = p[0].GetDouble(); py = p[1].GetDouble(); }
+  double px = 0, py = 0, pz = 0;
+  if (root.TryGetProperty("pbp", out var p) && p.ValueKind == System.Text.Json.JsonValueKind.Array) {
+    px = p[0].GetDouble(); py = p[1].GetDouble();
+    if (p.GetArrayLength() > 2 && p[2].ValueKind == System.Text.Json.JsonValueKind.Number) pz = p[2].GetDouble();
+  }
   var beams = new Dictionary<string, System.Text.Json.JsonElement>();
   foreach (var b in root.GetProperty("beams").EnumerateArray()) beams[S(b, "uid")] = b;
-  return (root, beams, px, py);
+  return (root, beams, px, py, pz);
 }
 var A = Load(beforePath); var B = Load(afterPath);
 double Dist(double x0, double y0, double x1, double y1) => Math.Sqrt((x0 - x1) * (x0 - x1) + (y0 - y1) * (y0 - y1));
@@ -51,7 +55,7 @@ foreach (var u in kept) {
     Add("geom", u, new object[] { a, b, Math.Round(e0), Math.Round(e1), Math.Round(N(b, "len") - N(a, "len")), Math.Round(da, 2),
       new Dictionary<string, object> { ["kind"] = kind, ["along0"] = Math.Round(al0), ["along1"] = Math.Round(al1), ["perp"] = Math.Round(pp), ["swapped"] = swap } });
   }
-  double az = Math.Min(N(a, "z1"), N(a, "z2")), bz = Math.Min(N(b, "z1"), N(b, "z2"));
+  double az = Math.Min(N(a, "z1"), N(a, "z2")) + A.Pz, bz = Math.Min(N(b, "z1"), N(b, "z2")) + B.Pz;
   if (Differ(N(a, "startOff"), N(b, swap ? "endOff" : "startOff"), levelTol) || Differ(N(a, "endOff"), N(b, swap ? "startOff" : "endOff"), levelTol)
       || Differ(az, bz, levelTol) || S(a, "level") != S(b, "level"))
     Add("level", u, new object[] { a, b });

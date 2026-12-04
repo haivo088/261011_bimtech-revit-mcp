@@ -8,6 +8,7 @@
   ],
   "notes": [
     "2026-12-01: đóng gói từ send_code tay của phiên dầm tầng lửng KCI (29/11); cùng cột với ảnh KCI-TangLung_beam_snapshot_*.json, thêm name và pbp.",
-    "Ảnh cũ không có pbp (toạ độ gốc nội bộ); beams/compare tự cộng pbp của từng file nên so được ảnh cũ với ảnh mới."
+    "Ảnh cũ không có pbp (toạ độ gốc nội bộ); beams/compare tự cộng pbp của từng file nên so được ảnh cũ với ảnh mới.",
+    "2026-12-04: ô không có giá trị (cx/cy/r của dầm thẳng, b/h thiếu tham số) ghi null thay NaN, cả kết quả trả về lẫn file JSON (trước đây không có outPath thì bridge lỗi vì không ghi được NaN); CSV vẫn để trống."
   ]
 }

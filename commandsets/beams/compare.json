@@ -12,6 +12,7 @@
   "notes": [
     "2026-12-01: đóng gói từ tools_dam/compare_qc.py (KCI dầm tầng lửng: 422/483 giữ, 87%).",
     "Toạ độ mỗi file được cộng pbp của file đó (ảnh cũ không có pbp = gốc nội bộ), nên so được ảnh cũ với ảnh mới.",
+    "2026-12-04: z1/z2 cộng pbp[2] (thiếu thì 0) trước khi so, nên hai ảnh có PBP khác cao độ không còn bị báo đổi cao độ hàng loạt. Ô null (ảnh mới) và \"NaN\" (ảnh cũ) đều đọc là không có giá trị.",
     "Sửa hình: đầu dầm ghép theo cặp gần nhất (dầm có thể bị đảo chiều); along > 0 = đầu đó kéo ra ngoài, perp = dời ngang trục. kind: extend / shorten / slide (một đầu ra, một đầu vào) / move (dời ngang hoặc xoay) / curve."
   ]
 }
