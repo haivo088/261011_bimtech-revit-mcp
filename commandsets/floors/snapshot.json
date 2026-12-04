@@ -1,0 +1,31 @@
+{
+  "description": "Chụp ảnh sàn (Floors) để so trước/sau QC (bước 4): mỗi sàn một dòng, khoá UniqueId, gồm Mark, Comments (mã sàn khi dựng từ dữ liệu slab/1.0), BTC-TenCauKien, type, dày, kết cấu, level, offset, cao độ mặt trên, sửa hình dốc, viền sketch loops (vòng ngoài trước, sau là lỗ; mm từ Project Base Point, cùng hệ dữ liệu slab), diện tích, thể tích. Có outPath thì ghi JSON + CSV (CSV không có loops) và chỉ trả tóm tắt.",
+  "write": false,
+  "params": [
+    {
+      "name": "label",
+      "type": "string",
+      "description": "Tên ảnh chụp, vd \"AI_truocQC\" hoặc \"sauQC\"."
+    },
+    {
+      "name": "levels",
+      "type": "string[]",
+      "description": "Chỉ lấy sàn có Level là các level này (tên); bỏ trống = mọi sàn."
+    },
+    {
+      "name": "structuralOnly",
+      "type": "boolean",
+      "default": false,
+      "description": "Chỉ lấy sàn có Structural bật."
+    },
+    {
+      "name": "outPath",
+      "type": "string",
+      "description": "Đường dẫn file .json để ghi (ghi thêm .csv cùng tên); bỏ trống = trả toàn bộ dòng trong kết quả."
+    }
+  ],
+  "notes": [
+    "2026-12-05: viết theo mẫu beams/snapshot cho bước 4 sàn KCI. Cung trong sketch chia nhỏ bằng Tessellate; vòng ngoài = vòng có diện tích lớn nhất.",
+    "Ô không có giá trị ghi null (bridge không ghi được NaN)."
+  ]
+}

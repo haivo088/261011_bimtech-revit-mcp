@@ -1,0 +1,44 @@
+{
+  "description": "So hai ảnh chụp sàn (floors/snapshot) theo UniqueId, bước 4: giữ nguyên / xoá / thêm (ghép sàn thêm với sàn xoá chồng lên = vẽ lại, tách, gộp) / sửa viền (move, grow, shrink, reshape) / sửa lỗ / đổi type-dày / đổi Mark-Comments / đổi cao độ / bật tắt sửa hình dốc; % giữ nguyên = sàn không đổi gì / sàn trước QC. Có outPath thì ghi diff JSON (không kèm loops). Chỉ đọc file, không đụng model.",
+  "write": false,
+  "params": [
+    {
+      "name": "beforePath",
+      "type": "string",
+      "description": "Ảnh chụp trước QC (.json), vd ..._floor_snapshot_AI_truocQC.json."
+    },
+    {
+      "name": "afterPath",
+      "type": "string",
+      "description": "Ảnh chụp sau QC (.json)."
+    },
+    {
+      "name": "outPath",
+      "type": "string",
+      "description": "File diff .json để ghi (summary, deleted, added, replaces, changed theo nhóm); bỏ trống = chỉ trả tóm tắt."
+    },
+    {
+      "name": "tolMm",
+      "type": "number",
+      "default": 5,
+      "description": "Đỉnh viền/lỗ lệch quá giá trị này (mm) khỏi cạnh bên kia thì tính là sửa hình."
+    },
+    {
+      "name": "levelTolMm",
+      "type": "number",
+      "default": 1,
+      "description": "Offset/cao độ mặt sàn đổi quá giá trị này (mm) thì tính là đổi cao độ."
+    },
+    {
+      "name": "listMax",
+      "type": "number",
+      "default": 15,
+      "description": "Số dòng mẫu mỗi nhóm trong kết quả trả về (file diff luôn đủ)."
+    }
+  ],
+  "notes": [
+    "2026-12-05: viết theo mẫu beams/compare. Toạ độ mỗi file cộng pbp của file đó, top cộng pbp[2].",
+    "Lệch viền = khoảng cách lớn nhất từ đỉnh vòng này tới cạnh vòng kia (hai chiều), nên thêm đỉnh nằm trên cạnh cũ không tính là sửa. kind: move (trừ dời trọng tâm thì khớp), grow/shrink (diện tích ngoài đổi), reshape (đổi hình, diện tích gần như giữ).",
+    "replaces: sàn thêm cùng level có hộp bao chồng > 50% hộp nhỏ hơn với sàn bị xoá; deletedReplaced = số sàn xoá có sàn thay."
+  ]
+}
