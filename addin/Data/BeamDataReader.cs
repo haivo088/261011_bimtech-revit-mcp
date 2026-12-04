@@ -4,13 +4,18 @@ namespace Bimtech.RevitMcp.Data;
 
 // Reads and validates a beam/1.0 file. Refuses another schema major version, a unit other than mm, missing columns,
 // a non-positive size and zero-length beams, instead of guessing. b / h may be null (no size in the drawing).
-// Optional cx, cy, r (all three, or none): a curved beam, counter-clockwise from (x1,y1) to (x2,y2); both ends must lie
-// on that circle (within ArcEndToleranceMm).
+// Optional cx, cy, r (all three, or none): a curved beam; both ends must lie on that circle (within ArcEndToleranceMm).
+// The arc is kept counter-clockwise from (x1,y1) to (x2,y2): when the row has a length, the direction whose arc length
+// matches it is taken (ends swapped with their grid and support for a clockwise arc); without a length, an arc over half
+// a circle is flagged ArcDirectionFlag for the reviewer, as is a length that matches neither direction.
 public static class BeamDataReader
 {
     public const string SchemaPrefix = "beam/1.";
 
     public const double ArcEndToleranceMm = 5;
+
+    // A curved beam whose direction the data does not settle: the reviewer decides.
+    public const string ArcDirectionFlag = "arc_direction";
 
     private static readonly string[] RequiredColumns = ["name", "type", "b", "h", "width", "x1", "y1", "x2", "y2", "grid_start", "grid_end"];
 
@@ -81,6 +86,8 @@ public static class BeamDataReader
                 throw new DataFileException($"{where}: b and h must be positive (or null when the drawing gives no size).");
             if (Math.Abs(x2 - x1) + Math.Abs(y2 - y1) < 1)
                 throw new DataFileException($"{where}: the beam has no length.");
+            var (supportStart, supportEnd) = (Text("support_start") ?? "free", Text("support_end") ?? "free");
+            var (gridStart, gridEnd) = (Text("grid_start") ?? "", Text("grid_end") ?? "");
             var (cx, cy, r) = (Maybe("cx"), Maybe("cy"), Maybe("r"));
             if (cx is not null || cy is not null || r is not null)
             {
@@ -89,10 +96,28 @@ public static class BeamDataReader
                 foreach (var (x, y) in new[] { (x1, y1), (x2, y2) })
                     if (Math.Abs(Math.Sqrt((x - cx.Value) * (x - cx.Value) + (y - cy.Value) * (y - cy.Value)) - r.Value) > ArcEndToleranceMm)
                         throw new DataFileException($"{where}: the end ({x}, {y}) is not on the arc (cx, cy, r).");
+
+                var sweep = Math.Atan2(y2 - cy.Value, x2 - cx.Value) - Math.Atan2(y1 - cy.Value, x1 - cx.Value);
+                if (sweep <= 0) sweep += 2 * Math.PI;
+                var (counter, clockwise) = (r.Value * sweep, r.Value * (2 * Math.PI - sweep));
+                if (Maybe("length") is > 0 and var length)
+                {
+                    if (Math.Abs(clockwise - length) < Math.Abs(counter - length))
+                    {
+                        (x1, y1, x2, y2) = (x2, y2, x1, y1);
+                        (supportStart, supportEnd) = (supportEnd, supportStart);
+                        (gridStart, gridEnd) = (gridEnd, gridStart);
+                    }
+                    if (Math.Min(Math.Abs(clockwise - length), Math.Abs(counter - length)) > Math.Max(2 * ArcEndToleranceMm, 0.02 * length))
+                        flags.Add(ArcDirectionFlag);
+                }
+                else if (sweep > Math.PI)
+                {
+                    flags.Add(ArcDirectionFlag);
+                }
             }
             list.Add(new DataBeam(Text("name"), Text("type") ?? "?", b, h, Number("width"), x1, y1, x2, y2,
-                Text("support_start") ?? "free", Text("support_end") ?? "free", Text("grid_start") ?? "", Text("grid_end") ?? "",
-                Text("size_from"), flags, cx, cy, r));
+                supportStart, supportEnd, gridStart, gridEnd, Text("size_from"), flags, cx, cy, r));
         }
         if (list.Count == 0)
             throw new DataFileException("beams.rows is empty.");
