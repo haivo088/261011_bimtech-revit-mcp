@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Runs a command set script (commandsets/<set>/<script>.cs) outside Revit, for scripts that only read/write files
+       (snapshot compare, diff...). Same argument binding as the add-in: CommandSetStore.cs is linked, not copied. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>run-commandset-offline</AssemblyName>
+    <RootNamespace>Bimtech.RevitMcp.DevTools</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\devtools\CommandSetStore.cs" Link="Linked\CommandSetStore.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
+  </ItemGroup>
+
+</Project>
