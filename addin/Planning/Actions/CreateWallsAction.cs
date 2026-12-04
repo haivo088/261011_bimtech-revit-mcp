@@ -44,7 +44,7 @@ public sealed class CreateWallsAction : IPlanAction
             throw new PlanActionException("No wall could be created: " + string.Join(" | ", summary.Errors));
         var openings = WallOpenings.Read(parameters);
         var (cut, openingErrors) = WallOpenings.Cut(document, summary.CreatedIds, openings,
-            baseLevel.Elevation + ActionParams.Feet(ActionParams.Number(parameters, "baseOffsetMm")));
+            baseLevel.ProjectElevation + ActionParams.Feet(ActionParams.Number(parameters, "baseOffsetMm")));
 
         return new
         {

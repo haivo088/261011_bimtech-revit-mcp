@@ -27,7 +27,7 @@ public sealed class CreatePileCapAction : IPlanAction
     {
         var level = document.GetElement(ActionParams.Id(parameters, "capLevelId")) as Level
             ?? throw new PlanActionException("The cap level no longer exists.");
-        var outline = Outline(parameters, "outline", level.Elevation);
+        var outline = Outline(parameters, "outline", level.ProjectElevation);
         var lotType = ActionParams.OptionalText(parameters, "lotTypeId") is null
             ? null
             : document.GetElement(ActionParams.Id(parameters, "lotTypeId")) as FloorType
@@ -48,7 +48,10 @@ public sealed class CreatePileCapAction : IPlanAction
             SetText(cap, BuiltInParameter.ALL_MODEL_MARK, ActionParams.OptionalText(parameters, "mark"));
             var thickness = PileFoundationPlacer.CapThicknessFeet(capType)
                 ?? throw new PlanActionException($"Cap type \"{capType.Name}\" has no layer structure, so its thickness is unknown.");
-            var capBottom = level.Elevation + capOffset - thickness;
+            // Internal Z (ProjectElevation) for the piles; PileLotFloorPlacer.PlaceOutlineInTransaction takes its top in
+            // the level's Elevation base (it subtracts level.Elevation to get the offset), so it gets lotTop.
+            var capBottom = level.ProjectElevation + capOffset - thickness;
+            var lotTop = level.Elevation + capOffset - thickness;
 
             var warnings = new List<string>();
             var (pileIds, skippedPiles, createdPileTypes) = PlacePiles(document, parameters, level, capBottom, warnings);
@@ -57,7 +60,7 @@ public sealed class CreatePileCapAction : IPlanAction
             if (lotType is not null)
             {
                 lot = parameters.TryGetProperty("lotOutline", out var lotOutline) && lotOutline.ValueKind == JsonValueKind.Array
-                    ? PileLotFloorPlacer.PlaceOutlineInTransaction(document, Outline(parameters, "lotOutline", level.Elevation), lotType, level, capBottom)
+                    ? PileLotFloorPlacer.PlaceOutlineInTransaction(document, Outline(parameters, "lotOutline", level.ProjectElevation), lotType, level, lotTop)
                     : PileLotFloorPlacer.PlaceUnderCapInTransaction(document, cap, outline, lotType,
                         ActionParams.OptionalNumber(parameters, "lotOffsetMm") ?? PileDefaults.LotOffsetMm, level);
                 if (lot is null) warnings.Add("Lean concrete already exists here; not added again.");
