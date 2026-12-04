@@ -1,5 +1,5 @@
 {
-  "description": "Kéo đầu dầm tự do tới gối gần nhất dọc trục dầm (quy ước QC KCI: đầu tự do -> tim dầm đỡ): gối là tim dầm thẳng khác cắt trục, tim vách, hoặc cột mà trục đi qua (dừng ở điểm trên trục gần tâm cột nhất). Đầu dầm đã nằm trong dầm/vách/cột thì giữ nguyên. Chỉ kéo dài, không rút ngắn, không dời ngang; dầm cong bỏ qua. Giữ ID, Mark, type, cao độ hai đầu.",
+  "description": "Kéo đầu dầm tự do tới gối gần nhất dọc trục dầm (quy ước QC KCI: đầu tự do -> tim dầm đỡ): gối là tim dầm thẳng khác cắt trục, tim vách, hoặc cột mà trục đi qua (dừng ở điểm trên trục gần tâm cột nhất). Đầu dầm đã nằm trong dầm/vách/cột thì giữ nguyên. Chỉ kéo dài, không rút ngắn, không dời ngang; chỉ xét StructuralType Beam (giằng bỏ qua); dầm cong bỏ qua; dầm dốc (Z hai đầu lệch > tolMm) bỏ qua và liệt kê ở slopedBeams. Giữ ID, Mark, type, cao độ hai đầu.",
   "write": true,
   "params": [
     { "name": "ids", "type": "elementId[]", "description": "Chỉ xét các dầm này; bỏ trống = mọi dầm (lọc thêm theo levels)." },
@@ -15,6 +15,7 @@
     "Gối phải chồng cao độ với dầm (hộp bao theo Z giao nhau, dung sai 50 mm). Dầm đỡ cong không được dùng làm gối.",
     "Nếu Revit báo \"Can't keep elements joined\" thì bộ ghi chỉ bỏ nối các phần tử bị báo (danh sách unjoined), không huỷ cả lệnh.",
     "CẨN THẬN: chạy cho mọi dầm thì cũng kéo cả đầu người dùng muốn để tự do (cùng luật ở InnoCad-mcp beamlib: sửa 8, làm sai 24 trên KCI). Truyền ids các dầm đã chọn; xem danh sách extended trong cửa sổ duyệt trước khi commit.",
+    "2026-12-04: tính đích mọi đầu trên hình học gốc rồi mới ghi (không phụ thuộc thứ tự xét). Hai đầu tự do thẳng hàng quay vào nhau qua khe < collinearGapMm: chỉ dầm Id nhỏ kéo tới đầu dầm kia, dầm Id lớn giữ nguyên (pairedEnds) -> không chồng.",
     "QC KCI còn ~10 đầu bị rút ngắn 150–1100 mm (dầm dừng ở mép dầm đỡ 1000 thay vì tim): lệnh này không làm; xem beams/compare kind=shorten."
   ]
 }
